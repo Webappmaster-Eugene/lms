@@ -59,6 +59,76 @@ afterAll(async () => {
 })
 
 describe('protected admin analytics with real Payload sessions and PostgreSQL', () => {
+  it('drills down from published activity to an exact video interval, even after pruning technical events', async () => {
+    const read = async (query: string) => {
+      const result = await analyticsGET(apiRequest(`manage/student-analytics?${query}`, adminToken))
+      const report = await result.json()
+      expect(result.status, JSON.stringify(report)).toBe(200)
+      return report
+    }
+    const before = await read('kind=overview&period=all&metric=opened')
+    const viewer = await createStudent(payload, { learningAccessMode: 'all' })
+    try {
+      const auth = await login(payload, viewer)
+      const path = `/lessons/${tree.lessons[0].slug}`
+      expect((await activityPOST(apiRequest('activity', auth, { path }))).status).toBe(200)
+      const body = { expectedUserId: viewer.id, video: {
+        key: crypto.randomUUID(), lessonId: tree.lessons[0].id, videoId, duration: 100,
+        intervals: [[3, 10], [50, 55], [5, 10]], at: Date.now(),
+      } }
+      for (let attempt = 0; attempt < 2; attempt++) expect((await activityPOST(apiRequest('activity', auth, body))).status).toBe(200)
+      expect((await activityPOST(apiRequest('activity', auth, { ...body, video: { ...body.video, intervals: [[0, 101]] } }))).status).toBe(400)
+      expect((await activityPOST(apiRequest('activity', restrictedToken, { video: body.video }))).status).toBe(403)
+      expect((await rest('GET', '/learning-history-entries', { token: auth })).status).toBe(403)
+      expect((await analyticsGET(apiRequest(`manage/student-analytics?kind=history&user=${student.id}`, auth))).status).toBe(403)
+
+      const req = await createLocalReq({ user: admin }, payload)
+      await payload.delete({ collection: 'student-learning-events', where: { user: { equals: viewer.id } }, req: childReq(req, { syncStudentAnalytics: true }), overrideAccess: true })
+      const after = await read('kind=overview&period=all&metric=opened')
+      expect(after.metrics.opened.students).toBe(before.metrics.opened.students + 1)
+      expect(after.matches).toContainEqual(expect.objectContaining({ id: viewer.id, count: 1 }))
+      const history = await read(`kind=history&user=${viewer.id}&period=all`)
+      expect(history.activeDays).toBe(1)
+      expect(history.logins).toBe(1)
+      const session = await read(`kind=session&user=${viewer.id}&session=${encodeURIComponent(history.sessions[0].id)}&period=all`)
+      expect(session.entries.filter((entry: { kind: string }) => entry.kind === 'video_playback')).toHaveLength(1)
+      const detail = await read(`kind=lesson&user=${viewer.id}&lesson=${tree.lessons[0].id}&period=all`)
+      expect(detail).toMatchObject({ completedAt: null, minutes: 1, videos: [{ id: videoId, coverage: [[3,10],[50,55]], playedSeconds: 17 }] })
+      const activities = await read(`kind=materials&subject=lessons&user=${viewer.id}&period=all`)
+      expect(activities.entries).toContainEqual(expect.objectContaining({ kind: 'video_playback', lessonId: tree.lessons[0].id }))
+      const course = await read(`kind=course&user=${viewer.id}&course=${tree.course.id}`)
+      expect(course.lessons).toContainEqual(expect.objectContaining({ id: tree.lessons[0].id, completedAt: null }))
+    } finally { await payload.delete({ collection: 'users', id: viewer.id }) }
+  })
+
+  it('distinguishes return days, saved completions and test accounts in the dashboard', async () => {
+    const learner = await createStudent(payload, { learningAccessMode: 'all' })
+    const testLearner = await createStudent(payload, { learningAccessMode: 'all', isTestStudent: true })
+    const tree = await createCourseTree(payload, { lessons: 2 })
+    try {
+      await login(payload, learner)
+      await login(payload, testLearner)
+      await payload.create({ collection: 'learning-history-entries', overrideAccess: true, data: {
+        key: uid('old-open'), kind: 'lesson_view', user: learner.id, courseId: tree.course.id, lessonId: tree.lessons[0].id,
+        path: `/lessons/${tree.lessons[0].slug}`, at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      } })
+      await payload.create({ collection: 'user-progress', overrideAccess: true, data: {
+        user: learner.id, lesson: tree.lessons[1].id, isCompleted: true, completedAt: new Date().toISOString(),
+      } })
+      const report = async (metric: string, test = false) => {
+        const response = await analyticsGET(apiRequest(`manage/student-analytics?kind=overview&period=30&metric=${metric}&test=${test ? 1 : 0}`, adminToken))
+        expect(response.status).toBe(200)
+        return response.json()
+      }
+      const returns = await report('returned')
+      expect(returns.matches).toContainEqual(expect.objectContaining({ id: learner.id, count: 2 }))
+      expect((await report('lessons')).matches).toContainEqual(expect.objectContaining({ id: learner.id, count: 1 }))
+      expect((await report('visited')).matches).not.toContainEqual(expect.objectContaining({ id: testLearner.id }))
+      expect((await report('visited', true)).matches).toContainEqual(expect.objectContaining({ id: testLearner.id, count: 1 }))
+    } finally {
+      for (const user of [learner, testLearner]) await payload.delete({ collection: 'users', id: user.id })
+    }
+  })
   it.each([
     ['/interviews', '/interviews'],
     ['/learning-history', '/learning-history'],

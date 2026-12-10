@@ -6,6 +6,7 @@ import type { AnalyticsTarget, StudentAnalyticsSnapshot, StudentEventDTO, Studen
 import { UserPerformanceSummary } from './UserPerformanceSummary'
 import { StudentsTable, type StudentsQuery } from './StudentsTable'
 import { StudentLearningBlocks } from './StudentLearning'
+import { StudentEngagement } from './StudentEngagement'
 import { apiFetch, readJson } from '@/lib/http-client'
 import type { StudentFilter, StudentsOverview } from '@/lib/learning-analytics'
 import './student-analytics.scss'
@@ -57,8 +58,8 @@ function Event({ event }: { event: StudentEventDTO }) {
   return <li><time dateTime={event.at}>{dateTime(event.at)}</time><div><h3>{eventLabels[event.type]}</h3>{target && <p><Target target={target} /></p>}{event.title && event.title !== target?.title && <p>{event.title}</p>}{!target && !event.title && event.path && <p>{event.path}</p>}<span className="student-analytics__source">{event.source === 'server' ? 'Зафиксировано платформой' : 'Сообщено устройством'}</span></div></li>
 }
 
-export function StudentAnalyticsManager({ initialUserId = null, initialFilter = 'all' }: { initialUserId?: number | null; initialFilter?: StudentFilter }) {
-  const [query, setQuery] = useState<StudentsQuery>({ filter: initialFilter, period: 30, search: '', showTest: false, sort: 'activity', descending: true, page: 1 })
+export function StudentAnalyticsManager({ initialUserId = null, initialFilter = 'all', initialShowTest = false }: { initialUserId?: number | null; initialFilter?: StudentFilter; initialShowTest?: boolean }) {
+  const [query, setQuery] = useState<StudentsQuery>({ filter: initialFilter, period: 30, search: '', showTest: initialShowTest, sort: 'activity', descending: true, page: 1 })
   const [students, setStudents] = useState<{ key: string; data: StudentsOverview } | null>(null)
   const [studentsError, setStudentsError] = useState('')
   const [userId, setUserId] = useState<number | null>(initialUserId)
@@ -117,6 +118,7 @@ export function StudentAnalyticsManager({ initialUserId = null, initialFilter = 
       <div className="student-analytics__report" id="student-analytics-report" aria-busy={loading}>{!userId && <p>Выберите ученика в таблице, чтобы увидеть доступ, обучение, устройства и историю.</p>}{loading && <p role="status">{data ? 'Обновляем сведения о пользователе…' : 'Загружаем активность пользователя…'}</p>}{error && <div className="student-analytics__error" role="alert"><p>{error}</p><button type="button" onClick={() => setReload(reload + 1)}>Повторить загрузку</button></div>}
         {data && <><div className="student-analytics__student-heading"><div><h2>{data.student.title}</h2><p>{data.student.email}</p>{data.student.role === 'admin' && <small>Администратор</small>}<small>Данные загружены: {dateTime(report?.loadedAt ?? null)}</small></div><div className="student-analytics__actions">{data.student.role !== 'admin' && <Link href={`/admin/learning-access?user=${data.student.id}`}>Назначить обучение</Link>}<Link href={`/admin/collections/users/${data.student.id}`}>Карточка пользователя</Link><button type="button" disabled={loading} onClick={() => setReload(reload + 1)}>Обновить</button></div></div>
           <dl className="student-analytics__summary"><div><dt>Уроков пройдено</dt><dd>{data.totals.completedLessons}</dd></div><div><dt>Задач проверено</dt><dd>{data.totals.verifiedTrainerTasks}</dd></div><div><dt>Баллы</dt><dd>{data.totals.points}</dd></div><div><dt>Достижения</dt><dd>{data.totals.achievements}</dd></div><div><dt>Сертификаты</dt><dd>{data.totals.certificates}</dd></div></dl>
+          {data.learning && <StudentEngagement key={data.student.id} user={data.student.id} />}
           {data.learning && <StudentLearningBlocks studentId={data.student.id} learning={data.learning} />}
           {data.performance && <UserPerformanceSummary data={data.performance} />}
           <section className="student-analytics__current" aria-label="Последнее место обучения"><h2>Последнее место обучения</h2>{data.resume ? <><h3><Target target={data.resume.lesson} /></h3>{data.resume.course && <p>Курс: <Target target={data.resume.course} /></p>}{videoTime(data.resume.seconds) !== null && <p>Позиция видео: <strong>{videoTime(data.resume.seconds)}</strong></p>}<p>Последнее открытие: {dateTime(data.resume.lastViewedAt)}</p></> : <p>Сохранённого места остановки пока нет.</p>}<small>Последняя активность устройства: {dateTime(data.lastActiveAt)}. Последнее действие в обучении: {dateTime(data.lastLearningAt)}.</small></section>

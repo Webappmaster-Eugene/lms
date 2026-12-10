@@ -38,6 +38,7 @@ import { EmailBroadcasts, EmailBroadcastDeliveries } from '@/payload/collections
 import { bootstrapInterviewDirections } from '@/server/interviews/bootstrap'
 import { bootstrapDefaultAchievements } from '@/lib/default-achievements'
 import { StudentSessionTelemetry, StudentLearningEvents, StudentActivityDays } from '@/payload/collections/StudentAnalytics'
+import { LearningHistoryEntries } from '@/payload/collections/LearningHistoryEntries'
 import { AdminDigests } from '@/payload/collections/AdminDigests'
 import { BootcampStreams, BootcampWeekSubmissions } from '@/payload/collections/BootcampProgress'
 import { TutoringIntroductions } from '@/payload/collections/TutoringIntroductions'
@@ -100,6 +101,7 @@ export default buildConfig({
         Logo: '/components/brand/AdminBrand#AdminLogo',
         Icon: '/components/brand/AdminBrand#AdminIcon',
       },
+      beforeDashboard: ['/components/student-analytics/LearningDashboard#LearningDashboard'],
       beforeLogin: ['/components/brand/AdminLoginNotice#AdminLoginNotice'],
       afterLogin: ['/components/brand/AdminLoginNotice#AdminLoginStudentLink'],
       providers: ['/components/analytics/AdminActivityProvider#AdminActivityProvider'],
@@ -174,6 +176,7 @@ export default buildConfig({
     StudentSessionTelemetry,
     StudentLearningEvents,
     StudentActivityDays,
+    LearningHistoryEntries,
     AdminDigests,
     WebVitalsReports,
     Certificates,

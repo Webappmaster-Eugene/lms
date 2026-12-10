@@ -34,6 +34,7 @@ import { EnrollmentProgressField as EnrollmentProgressField_375df25925f8453f06d8
 import { AdminIcon as AdminIcon_173465beeb578f188bf288462038de17 } from '../../../components/brand/AdminBrand'
 import { AdminLogo as AdminLogo_173465beeb578f188bf288462038de17 } from '../../../components/brand/AdminBrand'
 import { AdminLoginStudentLink as AdminLoginStudentLink_ca5e7e852490fcf8a7f838e3a1f14ca4 } from '../../../components/brand/AdminLoginNotice'
+import { LearningDashboard as LearningDashboard_281061a0939f5eaef556e00e3b7b6c69 } from '../../../components/student-analytics/LearningDashboard'
 import { AdminLoginNotice as AdminLoginNotice_ca5e7e852490fcf8a7f838e3a1f14ca4 } from '../../../components/brand/AdminLoginNotice'
 import { RoadmapEditorNavLink as RoadmapEditorNavLink_f543dd02c2a139dbdd43078f7bfc45ce } from '../../../components/roadmap-editor/NavLink'
 import { AdminActivityProvider as AdminActivityProvider_51efc6cd3b75e18d34a4901e7d4dc858 } from '../../../components/analytics/AdminActivityProvider'
@@ -84,6 +85,7 @@ export const importMap = {
   "/components/brand/AdminBrand#AdminIcon": AdminIcon_173465beeb578f188bf288462038de17,
   "/components/brand/AdminBrand#AdminLogo": AdminLogo_173465beeb578f188bf288462038de17,
   "/components/brand/AdminLoginNotice#AdminLoginStudentLink": AdminLoginStudentLink_ca5e7e852490fcf8a7f838e3a1f14ca4,
+  "/components/student-analytics/LearningDashboard#LearningDashboard": LearningDashboard_281061a0939f5eaef556e00e3b7b6c69,
   "/components/brand/AdminLoginNotice#AdminLoginNotice": AdminLoginNotice_ca5e7e852490fcf8a7f838e3a1f14ca4,
   "/components/roadmap-editor/NavLink#RoadmapEditorNavLink": RoadmapEditorNavLink_f543dd02c2a139dbdd43078f7bfc45ce,
   "/components/analytics/AdminActivityProvider#AdminActivityProvider": AdminActivityProvider_51efc6cd3b75e18d34a4901e7d4dc858,

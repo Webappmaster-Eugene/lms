@@ -6,6 +6,8 @@ import { commitTransaction, createLocalReq, initTransaction, killTransaction, ty
 import { lockLearningAccess } from '@/payload/hooks/learningAccessLock'
 import { invalidateTrainerAccess, requireTrainerTaskAccess } from '@/server/trainer-access'
 
+import { archiveLearningEntry } from '@/server/learning-history-write'
+
 import type { TrainerTask, User } from '@/payload-types'
 import type { TrainerLanguage, TrainerRunResult } from '@/lib/trainer/types'
 
@@ -59,6 +61,11 @@ export async function saveTrainerProgress(input: {
     } else {
       await payload.create({ collection: 'user-trainer-progress', data: { ...data, user: user.id, task: task.id }, req, overrideAccess: true })
     }
+    await archiveLearningEntry(req, user.id, {
+      key: `trainer:${user.id}:${task.id}:${attempts}:${data.lastResult.at}`,
+      kind: 'trainer_attempt', at: data.lastResult.at, target: task.id,
+      details: { status: result.status, passed: result.passedCount, total: result.totalCount, language },
+    })
     let awardedPoints: number | null = null
     if (passed && !wasCompleted) {
       const transactions = await payload.find({

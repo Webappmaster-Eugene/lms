@@ -41,6 +41,7 @@ export const cleanupUserRelations = cleanupDependents('пользователь'
   { collection: 'tutoring-projects', field: 'student' },
   { collection: 'tutoring-calendars', field: 'owner' },
   { collection: 'web-vitals-reports', field: 'user' },
+  { collection: 'learning-history-entries', field: 'user' },
   { collection: 'student-learning-events', field: 'user' },
   { collection: 'student-activity-days', field: 'user' },
   { collection: 'student-session-telemetry', field: 'user' },

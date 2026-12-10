@@ -5,6 +5,8 @@ import type { StudentAnalyticsSnapshot } from '@/lib/student-analytics'
 import type { StudentLearning, StudentRow, StudentsOverview } from '@/lib/learning-analytics'
 import { StudentAnalyticsManager } from '@/components/student-analytics/StudentAnalyticsManager'
 
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }))
+
 const snapshot: StudentAnalyticsSnapshot = {
   student: { id: 34, title: 'Александр Студент', email: 'alexander@example.test', isActive: true },
   activeSessionCount: 2, onlineSessionCount: 1, lastActiveAt: '2030-01-01T10:30:00Z', lastLearningAt: '2030-01-01T10:25:00Z',
@@ -36,6 +38,9 @@ let failed = false
 let delaySecondPage: Promise<void> | null = null
 const fetchMock = vi.fn(async (raw: string | URL | Request) => {
   const url = new URL(String(raw), 'http://localhost')
+  if (url.searchParams.get('kind') === 'history') return Response.json({
+    sessions: [], days: [], activeDays: 0, minutes: 0, logins: 0, opened: 0, completed: 0, started: 0, courses: 0, solved: 0, hasNextPage: false,
+  })
   if (url.searchParams.get('kind') === 'students') return Response.json({ ...overview, page: Number(url.searchParams.get('page') ?? 1) })
   if (failed) return Response.json({ error: 'Требуется авторизация' }, { status: 401 })
   if (url.searchParams.get('eventsPage') === '2') {
@@ -230,7 +235,10 @@ describe('аналитика ученика для администратора'
   it('карточка ученика показывает доступ, назначенное обучение и активность по неделям', async () => {
     fetchMock.mockImplementation(async (raw: string | URL | Request) => {
       const url = new URL(String(raw), 'http://localhost')
-      if (url.searchParams.get('kind') === 'students') return Response.json(overview)
+      if (url.searchParams.get('kind') === 'history') return Response.json({
+    sessions: [], days: [], activeDays: 0, minutes: 0, logins: 0, opened: 0, completed: 0, started: 0, courses: 0, solved: 0, hasNextPage: false,
+  })
+  if (url.searchParams.get('kind') === 'students') return Response.json(overview)
       return Response.json({ ...snapshot, learning })
     })
     try {

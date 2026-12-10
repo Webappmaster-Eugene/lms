@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { daysLabel, formatMinutes, share, type StudentLearning, type WeekActivity } from '@/lib/learning-analytics'
 import { formatPercent, progressBarStyle } from '@/lib/progress-percent'
 import { StudentBadges, formatDate } from './StudentsTable'
+import { CourseEngagementPanel } from './StudentEngagement'
 
 const shortDate = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
 const longDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' })
@@ -82,6 +83,9 @@ function WeeklyChart({ weeks }: { weeks: WeekActivity[] }) {
 }
 
 export function StudentLearningBlocks({ studentId, learning }: { studentId: number; learning: StudentLearning }) {
+  const [roadmapId, setRoadmapId] = useState<number | null>(null)
+  const courses = learning.courses.filter(course => roadmapId === null || course.roadmapId === roadmapId)
+  const waiting = (learning.waitingCourses ?? []).filter(course => roadmapId === null || course.roadmapId === roadmapId)
   return <>
     <section className="student-analytics__section" aria-label="Доступ">
       <div className="student-analytics__section-header"><h2>Доступ</h2><Link href={`/admin/learning-access?user=${studentId}`}>Заморозить или разморозить</Link></div>
@@ -97,13 +101,20 @@ export function StudentLearningBlocks({ studentId, learning }: { studentId: numb
         <small>Открыто курсов: {roadmap.courses}, начато: {roadmap.started}</small>
         <Progress done={roadmap.lessonsDone} total={roadmap.lessonsTotal} label="Уроков пройдено" />
       </li>)}</ul>}
-      {learning.courses.length > 0 && <><h3>Курсы в работе</h3><ul className="student-analytics__learning">{learning.courses.map((course) => <li key={course.id}>
+      {learning.roadmaps.length > 0 && <label>Фильтр по роадмапу <select value={roadmapId ?? ''} onChange={event => setRoadmapId(event.currentTarget.value ? Number(event.currentTarget.value) : null)}>
+        <option value="">Все курсы</option>{learning.roadmaps.map(roadmap => <option key={roadmap.id} value={roadmap.id}>{roadmap.title}</option>)}
+      </select></label>}
+      {courses.length > 0 && <><h3>Курсы в работе</h3><ul className="student-analytics__learning">{courses.map((course) => <li key={course.id}>
         <h3><Link href={course.href}>{course.title}</Link>{!course.open && <small>Сейчас закрыт</small>}</h3>
         <Progress done={course.lessonsDone} total={course.lessonsTotal} label="Уроков" />
         <small>Время на курсе: {formatMinutes(course.minutes)}{course.lastActivityAt ? `, последняя активность ${formatDate(course.lastActivityAt)}` : ''}</small>
         {course.stoppedAt && <small>Остановился на уроке <Link href={course.stoppedAt.href}>{course.stoppedAt.title}</Link></small>}
+        <CourseEngagementPanel user={studentId} course={course.id} />
       </li>)}</ul></>}
-      {learning.notStarted > 0 && <p className="student-analytics__notice">Ещё не начаты: {learning.notStarted} из открытых курсов.</p>}
+      {waiting.length ? <details className="learning-engagement__fold"><summary>Ещё не начаты · {waiting.length}</summary>
+        <ul className="student-analytics__learning">{waiting.map(course => <li key={course.id}><Link href={course.href}>{course.title}</Link>
+          <CourseEngagementPanel user={studentId} course={course.id} /></li>)}</ul>
+      </details> : learning.notStarted > 0 && !learning.waitingCourses && <p className="student-analytics__notice">Ещё не начаты: {learning.notStarted} из открытых курсов.</p>}
     </section>
     <section className="student-analytics__section" aria-label="Активность по неделям">
       <h2>Активность по неделям</h2>

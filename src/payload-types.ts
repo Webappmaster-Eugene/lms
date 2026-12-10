@@ -103,6 +103,7 @@ export interface Config {
     'student-session-telemetry': StudentSessionTelemetry;
     'student-learning-events': StudentLearningEvent;
     'student-activity-days': StudentActivityDay;
+    'learning-history-entries': LearningHistoryEntry;
     'admin-digests': AdminDigest;
     'web-vitals-reports': WebVitalsReport;
     certificates: Certificate;
@@ -180,6 +181,7 @@ export interface Config {
     'student-session-telemetry': StudentSessionTelemetrySelect<false> | StudentSessionTelemetrySelect<true>;
     'student-learning-events': StudentLearningEventsSelect<false> | StudentLearningEventsSelect<true>;
     'student-activity-days': StudentActivityDaysSelect<false> | StudentActivityDaysSelect<true>;
+    'learning-history-entries': LearningHistoryEntriesSelect<false> | LearningHistoryEntriesSelect<true>;
     'admin-digests': AdminDigestsSelect<false> | AdminDigestsSelect<true>;
     'web-vitals-reports': WebVitalsReportsSelect<false> | WebVitalsReportsSelect<true>;
     certificates: CertificatesSelect<false> | CertificatesSelect<true>;
@@ -1649,6 +1651,32 @@ export interface StudentActivityDay {
   minutes: number;
   lessonsCompleted: number;
   trainerSolved: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "learning-history-entries".
+ */
+export interface LearningHistoryEntry {
+  id: number;
+  user: number | User;
+  key: string;
+  kind: string;
+  at: string;
+  courseId?: number | null;
+  lessonId?: number | null;
+  targetId?: number | null;
+  path?: string | null;
+  details?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -3648,6 +3676,23 @@ export interface StudentActivityDaysSelect<T extends boolean = true> {
   minutes?: T;
   lessonsCompleted?: T;
   trainerSolved?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "learning-history-entries_select".
+ */
+export interface LearningHistoryEntriesSelect<T extends boolean = true> {
+  user?: T;
+  key?: T;
+  kind?: T;
+  at?: T;
+  courseId?: T;
+  lessonId?: T;
+  targetId?: T;
+  path?: T;
+  details?: T;
   updatedAt?: T;
   createdAt?: T;
 }

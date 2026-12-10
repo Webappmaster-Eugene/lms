@@ -26,7 +26,7 @@ vi.mock('@/server/trainer-access', () => ({
   getTrainerAccess, requireTrainerTaskAccess, invalidateTrainerAccess: vi.fn(),
   TrainerAccessError: class TrainerAccessError extends Error {},
 }))
-vi.mock('@/payload/hooks/learningAccessLock', () => ({ lockLearningAccess: vi.fn() }))
+vi.mock('@/payload/hooks/learningAccessLock', () => ({ lockLearningAccess: vi.fn(), transactionDb: vi.fn(async () => ({ execute })) }))
 
 vi.mock('@payload-config', () => ({ default: {} }))
 vi.mock('payload', () => ({
@@ -359,11 +359,11 @@ describe('POST /api/trainer/submit: отказы инфраструктуры', 
     expect(response.status).toBe(500)
   })
 
-  it('успешная запись прогресса коммитится после блокировки пользователя', async () => {
+  it('прогресс и история попытки коммитятся после блокировки пользователя', async () => {
     const response = await POST(request({ taskId: '42', language: 'js', code: 'решение' }))
     expect(response.status).toBe(200)
     expect(initTransaction).toHaveBeenCalledOnce()
-    expect(execute).toHaveBeenCalledOnce()
+    expect(execute).toHaveBeenCalledTimes(2)
     expect(commitTransaction).toHaveBeenCalledOnce()
     expect(killTransaction).not.toHaveBeenCalled()
     expect(create.mock.calls[0][0].req.transactionID).toBe('test')

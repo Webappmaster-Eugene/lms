@@ -1,6 +1,7 @@
 'use client'
 
 import { learningStorageKey, readLocalLearningPosition, saveLocalLearningPosition, useLessonLearning } from '@/components/lesson/LessonLearningProvider'
+import { useVideoEngagement } from '@/hooks/use-video-engagement'
 import { newerPosition, type VideoPosition } from '@/lib/learning-state'
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
@@ -43,6 +44,7 @@ const nativeCanSeek = (video: HTMLVideoElement) => video.readyState >= HTMLMedia
  */
 export function useVideoMemory(videoRef: RefObject<HTMLVideoElement | null>, key: string, options: Options = {}) {
   const { duration = null, canSeek = nativeCanSeek } = options
+  useVideoEngagement(videoRef, key, duration)
   const search = useSearchParams().toString()
   const learning = useLessonLearning()
   const userId = learning?.userId

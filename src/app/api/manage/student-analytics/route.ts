@@ -6,6 +6,8 @@ import { getAuthoritativeLearningPolicy } from '@/server/learning-access-policy'
 import { studentAnalyticsSnapshot } from '@/server/student-analytics'
 import { studentLearning, studentsOverview } from '@/server/learning-analytics'
 import { parsePeriod, parseStudentFilter, parseStudentSort } from '@/lib/learning-analytics'
+import { engagementMetrics, historySubjects, type EngagementMetric, type HistorySubject } from '@/lib/learning-engagement'
+import { engagementCourse, engagementHistory, engagementLesson, engagementMaterials, engagementOverview, engagementRange, engagementSession } from '@/server/learning-engagement'
 
 export const dynamic = 'force-dynamic'
 const response = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization' } })
@@ -29,7 +31,30 @@ export async function GET(request: Request) {
     if ((await getAuthoritativeLearningPolicy(payload, user.id)).role !== 'admin') return response({ error: 'Просмотр доступен только администратору' }, 403)
     const url = new URL(request.url)
     const req = await createLocalReq({ user }, payload)
-    if (url.searchParams.get('kind') === 'students') {
+    const kind = url.searchParams.get('kind')
+    if (kind === 'overview') {
+      const rawMetric = url.searchParams.get('metric') ?? 'visited'
+      if (!Object.hasOwn(engagementMetrics, rawMetric)) throw new StudentAnalyticsError('Неизвестный показатель')
+      return response(await engagementOverview(payload, engagementRange(url.searchParams), url.searchParams.get('test') === '1', rawMetric as EngagementMetric, positive(url.searchParams.get('page'), 1)))
+    }
+    if (kind === 'history' || kind === 'session' || kind === 'lesson' || kind === 'course' || kind === 'materials') {
+      const target = positive(url.searchParams.get('user'))
+      await payload.findByID({ collection: 'users', id: target, select: {}, depth: 0, overrideAccess: false, req })
+      const range = engagementRange(url.searchParams)
+      const page = positive(url.searchParams.get('page'), 1)
+      if (kind === 'history') return response(await engagementHistory(payload, target, range, page))
+      if (kind === 'materials') {
+        const subject = url.searchParams.get('subject') ?? ''
+        if (!Object.hasOwn(historySubjects, subject)) throw new StudentAnalyticsError('Неизвестный раздел')
+        return response(await engagementMaterials(payload, target, range, subject as HistorySubject, page))
+      }
+      if (kind === 'course') return response(await engagementCourse(payload, target, positive(url.searchParams.get('course')), page))
+      if (kind === 'lesson') return response(await engagementLesson(payload, target, positive(url.searchParams.get('lesson')), range, page))
+      const session = url.searchParams.get('session') ?? ''
+      if (!session || session.length > 512) throw new StudentAnalyticsError('Некорректный номер занятия')
+      return response(await engagementSession(payload, target, range, session, page))
+    }
+    if (kind === 'students') {
       const search = (url.searchParams.get('search') ?? '').trim()
       if (search.length > 100) throw new StudentAnalyticsError('Поиск слишком длинный')
       return response(await studentsOverview(payload, req, {

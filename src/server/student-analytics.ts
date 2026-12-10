@@ -8,13 +8,18 @@ import { readVideoPositions } from '@/lib/learning-state'
 import { relationId } from '@/lib/relation-id'
 import { collectAllPages } from '@/lib/paginate'
 import { authSessionHash } from '@/payload/hooks/authSessionRevocations'
-import { requireLessonAccess } from '@/server/learning-access'
+import { getLearningAccess, requireLessonAccess } from '@/server/learning-access'
 import { trustedClientIp } from '@/server/client-ip'
 import { lookupGeoIp } from '@/server/geoip'
 import { getUserWebVitals } from '@/server/web-vitals'
 import { getAuthoritativeLearningPolicy } from '@/server/learning-access-policy'
 import { coursePath } from '@/lib/course-path'
 import { activityDayKey, moscowDay } from '@/lib/learning-analytics'
+import { archiveLearningEntry } from '@/server/learning-history-write'
+import { requireTrainerTaskAccess } from '@/server/trainer-access'
+import { tutoringLibraryMemberships } from '@/server/tutoring-access'
+import { tutoringBootcamps } from '@/server/tutoring-curriculum'
+import { isTutoringProgram, tutoringPrograms } from '@/lib/tutoring'
 
 const DAY = 86_400_000
 const PAGE_SIZE = 25
@@ -39,7 +44,14 @@ async function event(req: PayloadRequest, userId: number, input: EventInput): Pr
   if (existing.docs[0]) return false
   const data = { ...input }
   delete (data as Partial<EventInput>).key
-  await req.payload.create({ collection: 'student-learning-events', data: { ...data, eventKey, user: userId, at: new Date().toISOString() }, req: analyticsReq(req), overrideAccess: true, depth: 0 })
+  const at = new Date().toISOString()
+  await req.payload.create({ collection: 'student-learning-events', data: { ...data, eventKey, user: userId, at }, req: analyticsReq(req), overrideAccess: true, depth: 0 })
+  if (data.source === 'server' && data.type !== 'logout') {
+    await archiveLearningEntry(req, userId, {
+      key: eventKey, kind: data.type, at, course: data.course, lesson: data.lesson,
+      target: data.taskId ?? data.achievementId ?? data.certificateId,
+    })
+  }
   return true
 }
 
@@ -147,17 +159,71 @@ export const recordStudentDomainEvent: CollectionAfterChangeHook = async ({ doc,
   return doc
 }
 
-async function observedTarget(req: PayloadRequest, user: User, path: string): Promise<{ course: number | null; lesson: number | null }> {
+type ObservedTarget = { course: number | null; lesson: number | null; kind?: string; target?: number; details?: Record<string, unknown> }
+
+async function observedTutoring(req: PayloadRequest, user: User, path: string): Promise<ObservedTarget | null> {
+  const match = /^\/tutoring\/([a-z0-9-]+)(?:\/(materials|introduction|lectures\/[1-9]\d?|streams\/[1-9]\d*)(?:\/readings\/(?:[1-9]\d?\/)?([a-z0-9-]+))?)?$/.exec(path)
+  const bootcamp = /^\/bootcamp\/([a-z0-9-]+)\/lectures(?:\/([1-9]\d?))?$/.exec(path)
+  if (!match && !bootcamp) return null
+  const unavailable = () => new StudentAnalyticsError('Материал недоступен', 404)
+  const courses = await tutoringBootcamps(req.payload, req)
+  const course = courses.find(item => match ? item.program === match[1] : item.slug === bootcamp?.[1])
+  if (!course || !isTutoringProgram(course.program)) throw unavailable()
+  const policy = await getLearningAccess(req.payload, user, req)
+  const route = match?.[2] ?? ''
+  const streamId = route.startsWith('streams/') ? Number(route.slice(8)) : null
+  const memberships = match && !policy.admin ? (await tutoringLibraryMemberships(req.payload, req, user.id))
+    .filter(({ stream }) => stream.program === course.program && (streamId === null || stream.id === streamId)) : []
+  if (match && !policy.admin && !memberships.length) throw unavailable()
+  if (bootcamp && !policy.admin && !policy.canReadCourseDescription(course.id)) throw unavailable()
+  const number = bootcamp ? Number(bootcamp[2]) : route.startsWith('lectures/') ? Number(route.slice(9))
+    : Number(/\/readings\/(\d+)\//.exec(path)?.[1])
+  const openThrough = policy.admin || bootcamp ? tutoringPrograms[course.program].meetings : Math.max(0, ...memberships.map(item => item.openThrough))
+  if (number > openThrough) throw unavailable()
+  const meeting = number ? await (await import('@/server/tutoring')).tutoringMeeting(req.payload, req, course.program, number, false) : null
+  if (number && !meeting) throw unavailable()
+  let lesson: number | null = null
+  const slug = match?.[3]
+  if (slug) {
+    if (!/-(theory|practice|check)$/.test(slug)) throw unavailable()
+    const practice = `/lessons/${slug.replace(/-(theory|practice|check)$/, '-practice')}`
+    if (!meeting?.homework.some(task => task.practice === practice)) throw unavailable()
+    const { docs: [reading] } = await req.payload.find({
+      collection: 'lessons', req, overrideAccess: true, depth: 0, limit: 1, select: { title: true },
+      where: { course: { equals: course.id }, slug: { equals: slug }, isPublished: { equals: true } },
+    })
+    if (!reading) throw unavailable()
+    lesson = reading.id
+  }
+  return {
+    course: bootcamp || lesson !== null ? course.id : null, lesson, kind: lesson === null ? 'tutoring_view' : 'lesson_view',
+    details: { title: meeting?.title ?? (streamId !== null ? memberships[0]?.stream.title ?? 'Поток менторства' : tutoringPrograms[course.program].label) },
+  }
+}
+
+async function observedTarget(req: PayloadRequest, user: User, path: string): Promise<ObservedTarget> {
+  const tutoring = await observedTutoring(req, user, path)
+  if (tutoring) return tutoring
+  const exercise = /^\/trainer\/([a-z0-9_-]+)\/([a-z0-9_-]+)$/.exec(path)
+  if (exercise) {
+    const { docs: [task] } = await req.payload.find({
+      collection: 'trainer-tasks', req, overrideAccess: false, depth: 0, limit: 1, select: {},
+      where: { slug: { equals: exercise[2] }, 'topic.slug': { equals: exercise[1] }, isPublished: { equals: true } },
+    })
+    if (!task) throw new StudentAnalyticsError('Задача недоступна', 404)
+    await requireTrainerTaskAccess(req.payload, user, task.id, req)
+    return { course: null, lesson: null, kind: 'trainer_view', target: task.id }
+  }
   const guide = /^\/guides\/([a-zA-Z0-9_-]+)$/.exec(path)
   if (guide) {
     // Просмотр закрытого гайда не пишем: в журнале не должно быть материалов, которых ученик не видел.
     const found = await req.payload.find({ collection: 'guides', where: { slug: { equals: guide[1] } }, select: { slug: true }, limit: 1, depth: 0, overrideAccess: false, req })
     if (!found.docs[0]) throw new StudentAnalyticsError('Материал недоступен', 404)
-    return { course: null, lesson: null }
+    return { course: null, lesson: null, kind: 'guide_view', target: found.docs[0].id }
   }
   const match = /^\/(lessons|courses|bootcamp|roadmaps)\/([a-zA-Z0-9_-]+)$/.exec(path)
   if (!match) {
-    if (!new Set(['/', '/admin', '/courses', '/bootcamp', '/roadmaps', '/trainer', '/trainer/interview', '/interviews', '/learning-history', '/profile', '/profile/edit', '/achievements', '/certificates', '/notifications', '/settings/notifications', '/settings/app', '/notes', '/saved', '/leaderboard', '/help', '/contacts', '/questions', '/guides']).has(path) && !/^\/trainer\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)?$/.test(path) && !/^\/certificates\/\d+$/.test(path)) throw new StudentAnalyticsError('Страница не отслеживается')
+    if (!new Set(['/', '/admin', '/courses', '/bootcamp', '/roadmaps', '/trainer', '/trainer/interview', '/interviews', '/learning-history', '/profile', '/profile/edit', '/achievements', '/certificates', '/notifications', '/settings/notifications', '/settings/app', '/notes', '/saved', '/leaderboard', '/help', '/contacts', '/questions', '/guides', '/tutoring']).has(path) && !/^\/trainer\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)?$/.test(path) && !/^\/certificates\/\d+$/.test(path)) throw new StudentAnalyticsError('Страница не отслеживается')
     return { course: null, lesson: null }
   }
   const collection = match[1] === 'lessons' ? 'lessons' : match[1] === 'roadmaps' ? 'roadmaps' : 'courses'
@@ -185,13 +251,25 @@ export async function recordStudentActivity(payload: Payload, user: User, header
     const now = Date.now()
     // Сигнал вкладки идёт раз в 60 с, но таймер дрожит: порог 50 с не теряет минуты, а минутный
     // ключ события ниже не даёт посчитать одну минуту дважды.
-    if (existing?.path && now - Date.parse(existing.lastSeenAt) < 50_000) { await commitTransaction(req); return { recorded: false } }
-    const target = await observedTarget(req, user, input.path)
     const at = new Date(now).toISOString()
+    const archive = async () => {
+      const target = await observedTarget(req, user, input.path)
+      if (input.path !== '/admin') await archiveLearningEntry(req, user.id, {
+        key: `view:${user.id}:${Math.floor(now / 60_000)}:${input.path}`,
+        at, path: input.path, ...target, kind: target.kind ?? (target.lesson ? 'lesson_view' : 'page_view'),
+      })
+      return target
+    }
+    if (existing?.path && now - Date.parse(existing.lastSeenAt) < 50_000) {
+      if (existing.path !== input.path) await archive()
+      await commitTransaction(req)
+      return { recorded: false }
+    }
+    const target = await archive()
     const currentLocation = await location(headers)
     const incomingDevice = headers.get('user-agent') ? deviceLabels(headers.get('user-agent')) : existing ? { device: existing.device, browser: existing.browser, os: existing.os } : deviceLabels(null)
     const currentGeo = currentLocation.ip || !existing ? currentLocation : { ip: existing.ip, ipExpiresAt: existing.ipExpiresAt, countryCode: existing.countryCode, country: existing.country, region: existing.region, city: existing.city, geoSource: existing.geoSource }
-    const data = { user: user.id, sessionHash, firstSeenAt: session.createdAt ?? at, lastSeenAt: at, expiresAt: session.expiresAt, ...incomingDevice, ...currentGeo, ...input, ...target, endedAt: null, lastEventAt: at }
+    const data = { user: user.id, sessionHash, firstSeenAt: session.createdAt ?? at, lastSeenAt: at, expiresAt: session.expiresAt, ...incomingDevice, ...currentGeo, ...input, course: target.course, lesson: target.lesson, endedAt: null, lastEventAt: at }
     const telemetry = existing ? await payload.update({ collection: 'student-session-telemetry', id: existing.id, data, req: analyticsReq(req), overrideAccess: true, depth: 0 }) : await payload.create({ collection: 'student-session-telemetry', data, req: analyticsReq(req), overrideAccess: true, depth: 0 })
     const counted = await event(req, user.id, { type: target.lesson ? 'lesson_view' : 'page_view', source: 'observed', key: `${sessionHash}:${Math.floor(now / 60_000)}`, session: telemetry.id, path: input.path, ...(target.course ? { course: target.course } : {}), ...(target.lesson ? { lesson: target.lesson } : {}) })
     if (counted) await bumpActivityDay(req, user.id, target.course, { minutes: 1 })

@@ -10,6 +10,7 @@ import { isTutoringMeeting, tutoringHttpsUrl, type TutoringProgram, type Tutorin
 import type { TutoringMeeting, TutoringParticipant, TutoringReview, User } from '@/payload-types'
 import { inTransaction, txDb } from '@/server/bootcamp-lead-events'
 import { getAuthoritativeLearningPolicy } from '@/server/learning-access-policy'
+import { archiveLearningEntry } from '@/server/learning-history-write'
 import { tutoringOpenThrough } from '@/server/tutoring-access'
 import { tutoringHomeworkProject, tutoringMergeRequest } from '@/server/tutoring-student-project'
 
@@ -63,14 +64,17 @@ export async function writeTutoringReview(payload: Payload, streamId: number, me
       throw new TutoringProblem('Оценку сохраняет наставник')
     }
     const tx = await txDb(req)
+    // Match account cleanup: the user row is locked before the participant row.
+    await tx.execute(sql`select id from users where id = (select student_id from tutoring_participants where id = ${memberId}) for update`)
     await tx.execute(sql`select id from tutoring_participants where id = ${memberId} for update`)
     const member = await payload.findByID({ collection: 'tutoring-participants', id: memberId, depth: 1, req, overrideAccess: true })
     const stream = member.stream
-    if (!stream || typeof stream === 'number' || stream.id !== streamId || !isTutoringMeeting(meeting, stream.program)) {
+    const student = relationId(member.student)
+    if (student === null || !stream || typeof stream === 'number' || stream.id !== streamId || !isTutoringMeeting(meeting, stream.program)) {
       throw new TutoringProblem('Участник или встреча не найдены')
     }
     if (stream.awaitingFirstLecture) throw new TutoringProblem('Задание пока недоступно')
-    if (action.kind === 'submit' && (relationId(member.student) !== action.actor.id ||
+    if (action.kind === 'submit' && (student !== action.actor.id ||
       !member.active || stream.status !== 'active' || meeting > tutoringOpenThrough(stream, member))) {
       throw new TutoringProblem('Задание пока недоступно')
     }
@@ -100,9 +104,16 @@ export async function writeTutoringReview(payload: Payload, streamId: number, me
     const data = action.kind === 'submit'
       ? { status: 'submitted' as const, submissionUrl: action.url }
       : { status: action.status, feedback: action.feedback }
-    return existing
-      ? payload.update({ collection: 'tutoring-reviews', id: existing.id, req, data, overrideAccess: true })
-      : payload.create({ collection: 'tutoring-reviews', req, data: { participant: memberId, meeting, ...data }, overrideAccess: true })
+    const saved = existing
+      ? await payload.update({ collection: 'tutoring-reviews', id: existing.id, req, data, overrideAccess: true })
+      : await payload.create({ collection: 'tutoring-reviews', req, data: { participant: memberId, meeting, ...data }, overrideAccess: true })
+    await archiveLearningEntry(req, student, {
+      key: `tutoring:${saved.id}:${saved.updatedAt}:${action.kind}`,
+      kind: action.kind === 'submit' ? 'tutoring_submission' : 'tutoring_grade',
+      at: saved.updatedAt, target: saved.id,
+      details: { title: `${stream.title} · ${material.title}`, status: saved.status, ...(action.kind === 'grade' ? { comment: action.feedback } : {}) },
+    })
+    return saved
   })
 }
 

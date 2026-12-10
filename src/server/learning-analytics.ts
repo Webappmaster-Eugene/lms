@@ -171,6 +171,8 @@ export async function studentLearning(payload: Payload, req: PayloadRequest, use
   const startedRows = rowsOf<{ course_id: number }>(await db(payload).execute(sql`
     select distinct l.course_id from lessons l
     where l.course_id is not null and l.id in (select lesson_id from user_progress where user_id = ${userId} and is_completed union select lesson_id from lesson_learning_states where user_id = ${userId})
+    union select distinct course_id::int from learning_history_entries
+      where user_id = ${userId} and course_id is not null and kind in ('lesson_view','video_playback')
     union select distinct course_id from student_activity_days where user_id = ${userId} and course_id is not null`))
   const started = new Set(startedRows.map((item) => Number(item.course_id)))
   const courseIds = [...new Set([...accessible, ...started])]
@@ -208,7 +210,7 @@ export async function studentLearning(payload: Payload, req: PayloadRequest, use
     // День сводки без точного времени - на случай, когда остались только минуты на страницах курса.
     const lastActivity = [iso(stat?.last_viewed), iso(stat?.last_completed), stat?.last_day ? moscowDayStart(stat.last_day) : null].filter((value): value is string => value !== null).sort().at(-1) ?? null
     return {
-      id: course.id, title: course.title, href: coursePath(course), open: accessible.has(course.id),
+      id: course.id, title: course.title, href: coursePath(course), roadmapId: Number(relationKey(course.roadmap)) || null, open: accessible.has(course.id),
       lessonsDone: totals.get(course.id)?.done ?? 0, lessonsTotal: totals.get(course.id)?.total ?? 0,
       minutes: num(stat?.minutes), lastActivityAt: lastActivity,
       stoppedAt: stat?.stopped_slug ? { title: stat.stopped_title ?? stat.stopped_slug, href: `/lessons/${stat.stopped_slug}` } : null,
@@ -236,6 +238,9 @@ export async function studentLearning(payload: Payload, req: PayloadRequest, use
     idleDays: row?.idleDays ?? null,
     roadmaps: roadmapList,
     courses: courseList,
+    waitingCourses: courses.filter(course => accessible.has(course.id) && !started.has(course.id)).map(course => ({
+      id: course.id, title: course.title, href: coursePath(course), roadmapId: Number(relationKey(course.roadmap)) || null,
+    })),
     notStarted: [...accessible].filter((id) => !started.has(id)).length,
     weeks: weekStarts(12, now).map((week) => ({ week, minutes: num(byWeek.get(week)?.minutes), lessons: num(byWeek.get(week)?.lessons), tasks: num(byWeek.get(week)?.tasks) })),
   }

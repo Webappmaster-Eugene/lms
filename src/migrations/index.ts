@@ -69,6 +69,7 @@ import * as migration_20261124_200121_mentoring_student_library from './20261124
 import * as migration_20261125_141549_learning_workflows from './20261125_141549_learning_workflows';
 import * as migration_20261125_141551_purchased_course_history from './20261125_141551_purchased_course_history';
 import * as migration_20261127_071436_admin_telegram_deliveries from './20261127_071436_admin_telegram_deliveries';
+import * as migration_20261210_084112_learning_history_entries from './20261210_084112_learning_history_entries';
 
 export const migrations = [
   {
@@ -424,6 +425,11 @@ export const migrations = [
   {
     up: migration_20261127_071436_admin_telegram_deliveries.up,
     down: migration_20261127_071436_admin_telegram_deliveries.down,
-    name: '20261127_071436_admin_telegram_deliveries'
+    name: '20261127_071436_admin_telegram_deliveries',
+  },
+  {
+    up: migration_20261210_084112_learning_history_entries.up,
+    down: migration_20261210_084112_learning_history_entries.down,
+    name: '20261210_084112_learning_history_entries'
   },
 ];

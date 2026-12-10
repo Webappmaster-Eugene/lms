@@ -1,0 +1,42 @@
+.learning-engagement {
+  --engagement-line: var(--theme-elevation-150);
+  --engagement-muted: var(--theme-elevation-650);
+  --engagement-accent: var(--theme-success-650, #387a4c);
+  &--dashboard { margin: 0 0 32px; padding: 20px; border: 1px solid var(--engagement-line); border-radius: 10px; }
+  &__header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+  &__header h2 { margin: 0; }
+  &__header p, &__note { margin-block: 8px 14px; color: var(--engagement-muted); }
+  &__filters { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 16px; margin-block: 12px; }
+  &__filters label { display: grid; gap: 4px; }
+  &__filters select, &__filters input { min-height: 36px; border: 1px solid var(--engagement-line); color: inherit; background: var(--theme-elevation-0); border-radius: 4px; padding: 4px 8px; }
+  &__check { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  &__metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: 8px; }
+  &__metrics button { display: grid; gap: 4px; text-align: start; padding: 12px; border: 1px solid var(--engagement-line); border-radius: 6px; background: var(--theme-elevation-50); color: inherit; cursor: pointer; }
+  &__metrics button[aria-pressed='true'] { border-color: var(--engagement-accent); background: color-mix(in srgb, var(--engagement-accent) 9%, var(--theme-elevation-0)); }
+  &__metrics strong { font-size: 30px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  &__metrics small { color: var(--engagement-muted); }
+  &__matches ul, &__course-lessons, &__events { list-style: none; margin-block: 4px 12px; padding: 0; }
+  &__matches li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--engagement-line); padding-block: 7px; }
+  &__fold { border-block-end: 1px solid var(--engagement-line); padding-block: 8px; }
+  &__fold summary { cursor: pointer; font-weight: 600; padding-block: 4px; overflow-wrap: anywhere; }
+  &__fold table { width: 100%; margin-block: 8px; border-collapse: collapse; text-align: start; }
+  &__fold th, &__fold td { text-align: start; border-bottom: 1px solid var(--engagement-line); padding: 5px 8px; }
+  &__fold meter { width: min(120px, 30vw); }
+  &__facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(165px,100%),1fr)); gap: 12px; margin-block: 12px; }
+  &__facts dt { color: var(--engagement-muted); }
+  &__facts dd { margin: 2px 0 0; font-weight: 600; }
+  &__events li { display: grid; grid-template-columns: minmax(75px, auto) minmax(0, 1fr); gap: 14px; padding-block: 8px; border-bottom: 1px solid var(--engagement-line); }
+  &__events time, &__events small { color: var(--engagement-muted); }
+  &__events li > div { overflow-wrap: anywhere; }
+  &__events p { margin: 2px 0; }
+  &__link { text-decoration: underline; cursor: pointer; color: inherit; border: 0; background: transparent; padding: 0; text-align: start; font: inherit; }
+  &__detail { padding: 12px; margin-block: 8px; border: 1px solid var(--engagement-line); border-radius: 6px; }
+  &__course-lessons > li { padding-block: 6px; border-bottom: 1px solid var(--engagement-line); }
+  &__course-lessons > li > small { display: block; color: var(--engagement-muted); }
+  &__video { padding-block: 8px; }
+  &__video h4 { margin: 0; }
+  &__coverage { position: relative; height: 7px; border-radius: 3px; overflow: hidden; background: var(--theme-elevation-150); margin-block: 7px; }
+  &__coverage span { position: absolute; inset-block: 0; background: var(--engagement-accent); }
+  &__comment { white-space: pre-wrap; overflow-wrap: anywhere; }
+  :is(button, summary, select, input, a):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+}

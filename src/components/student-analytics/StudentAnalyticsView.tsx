@@ -16,7 +16,7 @@ export async function StudentAnalyticsView({ params, searchParams, initPageResul
   const initialFilter = parseStudentFilter(searchParams?.filter)
   return (
     <DefaultTemplate i18n={req.i18n} locale={locale} params={params} payload={req.payload} permissions={permissions} req={req} searchParams={searchParams} user={req.user} visibleEntities={visibleEntities}>
-      <StudentAnalyticsManager initialUserId={initialUserId} initialFilter={initialFilter} />
+      <StudentAnalyticsManager initialUserId={initialUserId} initialFilter={initialFilter} initialShowTest={searchParams?.test === '1'} />
     </DefaultTemplate>
   )
 }

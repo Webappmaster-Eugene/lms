@@ -124,6 +124,7 @@ export type StudentsOverview = {
 }
 
 export type CourseLearning = {
+  roadmapId?: number | null
   id: number
   title: string
   href: string
@@ -151,6 +152,7 @@ export type StudentLearning = {
   courses: CourseLearning[]
   /** Открытые, но ещё не начатые курсы: только число, список был бы слишком длинным. */
   notStarted: number
+  waitingCourses?: Pick<CourseLearning, 'id' | 'title' | 'href' | 'roadmapId'>[]
   weeks: WeekActivity[]
 }
 
