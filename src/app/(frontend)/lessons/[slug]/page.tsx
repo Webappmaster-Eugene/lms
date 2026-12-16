@@ -1,3 +1,8 @@
+import { Suspense } from 'react'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { PageSkeleton } from '@/components/ui/PageSkeleton'
+import type { Lesson, User } from '@/payload-types'
+import type { LearningAccessSnapshot } from '@/lib/learning-access'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -62,18 +67,19 @@ export default async function LessonPage({ params }: Props) {
   const slug = routeSlug((await params).slug)
   const { payload, user, req } = await getLearningRequest()
   if (!user) redirect(`/login?redirect=${encodeURIComponent(`/lessons/${slug}`)}`)
-  const policy = await getLearningAccess(payload, user, req)
-
-  // Only browseable metadata can be rendered; content requires a separate lesson grant.
-  const metadataResult = await payload.find({
-    collection: 'lessons',
-    where: { slug: { equals: slug }, isPublished: { equals: true } },
-    limit: 1,
-    depth: 0,
-    select: { title: true, slug: true, course: true, section: true, isPublished: true },
-    overrideAccess: true,
-    req,
-  })
+  // До проверки доступа читаем только метаданные.
+  const [policy, metadataResult] = await Promise.all([
+    getLearningAccess(payload, user, req),
+    payload.find({
+      collection: 'lessons',
+      where: { slug: { equals: slug }, isPublished: { equals: true } },
+      limit: 1,
+      depth: 0,
+      select: { title: true, slug: true, course: true, section: true, isPublished: true },
+      overrideAccess: true,
+      req,
+    }),
+  ])
   const metadata = metadataResult.docs[0]
   if (!metadata) return notFound()
   if (!policy.canBrowseLessonMetadata(metadata)) return notFound()
@@ -97,7 +103,11 @@ export default async function LessonPage({ params }: Props) {
       isPublished: { equals: true },
     },
     limit: 1,
-    depth: 2,
+    depth: 1,
+    populate: {
+      courses: { title: true, slug: true, isBootcamp: true },
+      sections: { title: true },
+    },
     // Source IDs are derived before redaction; the policy above authorizes this server-only read.
     overrideAccess: true,
     user,
@@ -105,8 +115,22 @@ export default async function LessonPage({ params }: Props) {
   })
 
   const lesson = lessonResult.docs[0]
-  if (!lesson) return notFound()
+  if (!lesson || lesson.id !== metadata.id) return notFound()
 
+  return (
+    <Suspense key={lesson.id} fallback={<PageSkeleton layout="lesson" label="Загружаем урок…" />}>
+      <LessonBody lesson={lesson} user={user} policy={policy} payload={payload} req={req} />
+    </Suspense>
+  )
+}
+
+type LessonContext = Awaited<ReturnType<typeof getLearningRequest>> & {
+  user: User
+  lesson: Lesson
+  policy: LearningAccessSnapshot
+}
+
+async function lessonNavigation({ lesson, policy, payload, req }: LessonContext) {
   const course = typeof lesson.course === 'object' ? lesson.course : null
 
   // Загружаем секции и уроки курса для sidebar и nav
@@ -117,7 +141,6 @@ export default async function LessonPage({ params }: Props) {
     lessons: Array<{ id: string; title: string; slug: string; order: number }>
   }> = []
   let allCourseLessons: { id: number }[] = []
-  let completedLessonIds = new Set<string>()
   let position: LessonPosition | null = null
 
   if (course) {
@@ -177,35 +200,6 @@ export default async function LessonPage({ params }: Props) {
     )
     position = lessonPosition(ordered.get(String(course.id)) ?? [], String(lesson.id))
 
-    // Прогресс — только по урокам этого курса
-    if (user) {
-      const courseLessonIds = lessonDocs.map((l) => String(l.id))
-      if (courseLessonIds.length > 0) {
-        const progressDocs = await collectAllPages(
-          ({ page, limit }) =>
-            payload.find({
-              collection: 'user-progress',
-              overrideAccess: false,
-              req,
-              where: {
-                user: { equals: user.id },
-                lesson: { in: courseLessonIds },
-                isCompleted: { equals: true },
-              },
-              select: { lesson: true },
-              depth: 0,
-              sort: 'id',
-              page,
-              limit,
-            }),
-          { label: `прогресс пользователя ${user.id} по курсу ${course.id}` },
-        )
-        completedLessonIds = new Set(
-          progressDocs.map((p) => String(typeof p.lesson === 'object' ? p.lesson.id : p.lesson)),
-        )
-      }
-    }
-
     // Группируем уроки по секциям
     const sectionMap = new Map<string, typeof lessonDocs>()
     const unsectioned: typeof lessonDocs = []
@@ -256,63 +250,122 @@ export default async function LessonPage({ params }: Props) {
     }
   }
 
-  const prevLesson = position?.prev ?? null
-  const nextLesson = position?.next ?? null
+  return { course, sidebarSections, allCourseLessons, position }
+}
 
-  // Прогресс этого урока — используем уже загруженные данные + отдельный запрос для progressId
-  const isCompleted = completedLessonIds.has(String(lesson.id))
-  let progressId: string | undefined
+async function completedLessons({ payload, req, user }: LessonContext, courseId: number, courseLessonIds: number[]) {
+  if (!courseLessonIds.length) return new Set<string>()
+  const progressDocs = await collectAllPages(
+    ({ page, limit }) =>
+      payload.find({
+        collection: 'user-progress',
+        overrideAccess: false,
+        req,
+        where: {
+          user: { equals: user.id },
+          lesson: { in: courseLessonIds },
+          isCompleted: { equals: true },
+        },
+        select: { lesson: true },
+        depth: 0,
+        sort: 'id',
+        page,
+        limit,
+      }),
+    { label: `прогресс пользователя ${user.id} по курсу ${courseId}` },
+  )
+  return new Set(progressDocs.map((p) => String(typeof p.lesson === 'object' ? p.lesson.id : p.lesson)))
+}
 
-  if (user) {
-    const progressDoc = await payload.find({
+type Navigation = Awaited<ReturnType<typeof lessonNavigation>>
+type Progress = ReturnType<typeof completedLessons>
+
+async function Sidebar({ navigation, progress, currentId, assignedOnly }: {
+  navigation: Navigation
+  progress: Progress
+  currentId: number
+  assignedOnly: boolean
+}) {
+  const { course, sidebarSections, allCourseLessons } = navigation
+  const completedLessonIds = await progress
+  return (
+    <CourseSidebar
+      key={currentId}
+      courseTitle={course?.title ?? ''}
+      sections={sidebarSections}
+      completedLessonIds={completedLessonIds}
+      currentLessonId={String(currentId)}
+      totalLessons={allCourseLessons.length}
+      totalCompleted={allCourseLessons.filter((item) => completedLessonIds.has(String(item.id))).length}
+      assignedOnly={assignedOnly}
+    />
+  )
+}
+
+async function Completion({ navigation, progress, lesson, req, progressId }: {
+  navigation: Navigation
+  progress: Progress
+  lesson: Lesson
+  req: LessonContext['req']
+  progressId?: string
+}) {
+  const { course, allCourseLessons, position } = navigation
+  const completedLessonIds = await progress
+  const totalLessons = allCourseLessons.length
+  // Полную программу сверяем только перед последней отметкой, чтобы не обещать
+  // сертификат за частичное назначение и не перечитывать весь курс на каждом уроке.
+  const lastLesson = totalLessons > 0 && allCourseLessons.every((l) => l.id === lesson.id || completedLessonIds.has(String(l.id)))
+  const othersDone = Boolean(course && lastLesson && (await loadPublishedProgrammeLessons(req, [course.id])).length === totalLessons)
+
+  return (
+    <CompletionButton
+      lessonId={lesson.id}
+      isCompleted={completedLessonIds.has(String(lesson.id))}
+      progressId={progressId}
+      next={position?.next ?? null}
+      completesCourse={othersDone}
+      courseHref={course ? coursePath(course) : null}
+    />
+  )
+}
+
+async function LessonBody(context: LessonContext) {
+  const { lesson, user, policy, payload, req } = context
+  const [navigation, progressDoc, bookmarkId, initialLearningState] = await Promise.all([
+    lessonNavigation(context),
+    payload.find({
       collection: 'user-progress',
       overrideAccess: false,
       req,
-      where: {
-        user: { equals: user.id },
-        lesson: { equals: lesson.id },
-      },
-      // Нужен только id: глубина по умолчанию тянула бы урок целиком, с текстом методички.
+      where: { user: { equals: user.id }, lesson: { equals: lesson.id } },
       depth: 0,
       select: {},
       limit: 1,
-    })
-
-    if (progressDoc.docs.length > 0) {
-      progressId = String(progressDoc.docs[0].id)
-    }
-  }
-
-  const [bookmarkId, initialLearningState] = await Promise.all([
+    }),
     findBookmarkId(payload, user.id, { lesson: lesson.id }),
     getLearningState(payload, user, lesson, req),
   ])
+  const { course, sidebarSections, allCourseLessons, position } = navigation
+  const prevLesson = position?.prev ?? null
+  const nextLesson = position?.next ?? null
+  const progressId = progressDoc.docs[0] ? String(progressDoc.docs[0].id) : undefined
 
   const visibleLesson = user.role === 'admin' ? lesson : protectLessonVideoSources(lesson)
   const blocks = visibleLesson.content ?? []
   const hasStudyNotes = blocks.some((block) => studyNotesText(block) !== null)
 
   const hasSidebar = sidebarSections.length > 0
-  const totalLessons = allCourseLessons.length
-  const totalCompleted = allCourseLessons.filter((l) => completedLessonIds.has(String(l.id))).length
-  // Остальные уроки курса пройдены — отметка этого завершает курс.
-  // A partial lesson assignment must not promise a whole-course certificate.
-  const publishedCourseLessons = course ? await loadPublishedProgrammeLessons(req, [course.id]) : []
-  const othersDone = publishedCourseLessons.length > 0 && publishedCourseLessons.length === allCourseLessons.length && allCourseLessons.every((l) => l.id === lesson.id || completedLessonIds.has(String(l.id)))
+  // Материал и навигация готовы раньше отметок. Обе части страницы делят один запрос.
+  const progress = course
+    ? completedLessons(context, course.id, allCourseLessons.map(item => item.id))
+    : Promise.resolve(new Set<string>())
 
   return (
     <div className={hasSidebar ? 'flex min-w-0 flex-col gap-6 lg:flex-row' : 'min-w-0'}>
       {hasSidebar && (
-        <CourseSidebar
-          key={String(lesson.id)}
-          courseTitle={course?.title ?? ''}
-          sections={sidebarSections}
-          completedLessonIds={completedLessonIds}
-          currentLessonId={String(lesson.id)}
-          totalLessons={totalLessons}
-          totalCompleted={totalCompleted}
-          assignedOnly={policy.catalogVisibility === 'assigned'}
-        />
+        <Suspense fallback={<Skeleton label="Загружаем прогресс курса…" shape="text" count={6} className="block h-12 overflow-hidden rounded-xl border border-border p-3 lg:order-last lg:h-auto lg:w-72 lg:shrink-0 lg:self-start" />}>
+          <Sidebar navigation={navigation} progress={progress} currentId={lesson.id} assignedOnly={policy.catalogVisibility === 'assigned'} />
+        </Suspense>
       )}
       {/* Предел ширины: на широком экране плеер и картинки иначе растягиваются и мылятся. */}
       <div className={`mx-auto w-full min-w-0 max-w-5xl space-y-8 [overflow-wrap:anywhere] ${hasSidebar ? 'flex-1' : ''}`}>
@@ -356,25 +409,18 @@ export default async function LessonPage({ params }: Props) {
         </div>
 
         {/* Контент урока */}
-        {user ? (
-          <LessonLearningProvider key={`${user.id}:${lesson.id}`} userId={user.id} lessonId={lesson.id} initialState={initialLearningState}>
-            <ContentBlockRenderer blocks={blocks} learningVideos={learningVideos(lesson)} />
-          </LessonLearningProvider>
-        ) : <ContentBlockRenderer blocks={blocks} />}
+        <LessonLearningProvider key={`${user.id}:${lesson.id}`} userId={user.id} lessonId={lesson.id} initialState={initialLearningState}>
+          <ContentBlockRenderer blocks={blocks} learningVideos={learningVideos(lesson)} />
+        </LessonLearningProvider>
 
         {/* Заметки */}
         <LessonNotes lessonId={lesson.id} />
 
         {/* Кнопка завершения */}
         <div className="flex justify-center border-t border-border pt-8">
-          <CompletionButton
-            lessonId={lesson.id}
-            isCompleted={isCompleted}
-            progressId={progressId}
-            next={nextLesson}
-            completesCourse={othersDone}
-            courseHref={course ? coursePath(course) : null}
-          />
+          <Suspense fallback={<Skeleton label="Загружаем отметку урока…" shape="line" count={1} className="block w-48 py-4" />}>
+            <Completion navigation={navigation} progress={progress} lesson={lesson} req={req} progressId={progressId} />
+          </Suspense>
         </div>
 
         {/* Навигация prev/next */}

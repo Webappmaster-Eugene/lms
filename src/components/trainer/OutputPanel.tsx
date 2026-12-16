@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { CheckCircle2, XCircle, AlertTriangle, Terminal } from 'lucide-react'
 
 type OutputPanelProps = {
@@ -14,10 +15,7 @@ export function OutputPanel({ output, error, timedOut, passed, isRunning }: Outp
   if (isRunning) {
     return (
       <div className="rounded-lg border border-border bg-card p-4">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
-          <span className="text-sm">Выполняется...</span>
-        </div>
+        <Skeleton label="Выполняется..." shape="code" />
       </div>
     )
   }

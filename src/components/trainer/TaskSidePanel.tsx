@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useCallback, useState } from 'react'
 import { BookOpen, FlaskConical, Lightbulb, Lock, Unlock } from 'lucide-react'
 
@@ -342,7 +343,7 @@ function SolutionTab({
 }) {
   const [language, setLanguage] = useState<TrainerLanguage>(languages[0] ?? 'js')
 
-  if (loading) return <p className="text-sm text-muted-foreground">Загружаем разбор…</p>
+  if (loading) return <Skeleton label="Загружаем разбор…" shape="text" count={5} />
 
   if (error) {
     return (

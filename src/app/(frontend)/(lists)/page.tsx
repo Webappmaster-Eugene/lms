@@ -31,7 +31,7 @@ export default async function DashboardPage() {
   const assignedCourses: Where = user.role === 'admin' ? {} : { id: { in: policy.accessibleCourseIds } }
 
   // Загружаем данные параллельно
-  const [roadmapDocs, courses, progressData, achievementsData, streakData, certificatesData, answers, learningCourses] = await Promise.all([
+  const [roadmapDocs, courses, progressDocs, achievementsData, streakData, certificatesData, answers, learningCourses] = await Promise.all([
     collectAllPages(
       ({ page, limit }) =>
         payload.find({
@@ -57,32 +57,39 @@ export default async function DashboardPage() {
       depth: 0,
       select: { title: true, slug: true, estimatedHours: true, isBootcamp: true },
     }),
-    payload.find({
-      collection: 'user-progress',
-      overrideAccess: false,
-      req,
-      where: {
-        user: { equals: user.id },
-        isCompleted: { equals: true },
-      },
-      limit: 0,
-    }),
+    collectAllPages(
+      ({ page, limit }) =>
+        payload.find({
+          collection: 'user-progress',
+          overrideAccess: false,
+          req,
+          where: { user: { equals: user.id }, isCompleted: { equals: true } },
+          select: { lesson: true, updatedAt: true },
+          depth: 0,
+          sort: 'id',
+          page,
+          limit,
+        }),
+      { label: `прогресс пользователя ${user.id}` },
+    ),
     payload.find({
       collection: 'user-achievements',
       where: { user: { equals: user.id } },
       limit: 5,
       sort: '-unlockedAt',
-      depth: 2,
+      depth: 1,
+      select: { achievement: true, unlockedAt: true },
+      populate: { achievements: { title: true, description: true, pointsReward: true } },
     }),
     payload.find({
       collection: 'streaks',
+      depth: 0,
       where: { user: { equals: user.id } },
       limit: 1,
     }),
-    payload.find({
+    payload.count({
       collection: 'certificates',
       where: { user: { equals: user.id } },
-      limit: 0,
     }),
     // Непрочитанные ответы ментора: прочитанными их отмечает ветка урока или «Мои вопросы».
     payload.find({
@@ -101,27 +108,12 @@ export default async function DashboardPage() {
     recentLearningCourses(payload, user, 6, req),
   ])
 
-  const completedLessons = progressData.totalDocs
+  const completedLessons = progressDocs.length
   const streak = streakView(streakData.docs[0])
   const certificatesCount = certificatesData.totalDocs ?? 0
 
   // Курсы ученика — по последней активности, а не первые в каталоге: иначе начатый
   // курс из середины каталога на дашборд не попадал.
-  const progressDocs = await collectAllPages(
-    ({ page, limit }) =>
-      payload.find({
-        collection: 'user-progress',
-        overrideAccess: false,
-        req,
-        where: { user: { equals: user.id }, isCompleted: { equals: true } },
-        select: { lesson: true, updatedAt: true },
-        depth: 0,
-        sort: 'id',
-        page,
-        limit,
-      }),
-    { label: `прогресс пользователя ${user.id}` },
-  )
   const completedLessonIds = new Set(progressDocs.flatMap((p) => relationKey(p.lesson) ?? []))
 
   const touchedLessons =

@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { StickyNote, Save, Loader2, Trash2, Clock, Play } from 'lucide-react'
@@ -29,7 +30,6 @@ export function LessonNotes({ lessonId }: Props) {
   const [hasVideo, setHasVideo] = useState(false)
   const areaRef = useRef<HTMLTextAreaElement>(null)
 
-
   /** Текущее время видео в заметку — туда, где стоит курсор. */
   function insertTime() {
     const video = document.querySelector('video')
@@ -54,7 +54,7 @@ export function LessonNotes({ lessonId }: Props) {
       setLoading(true)
       try {
         const res = await fetch(
-          `/api/notes?where[lesson][equals]=${lessonId}&limit=1`,
+          `/api/notes?where[lesson][equals]=${lessonId}&limit=1&depth=0&select[content]=true`,
           { credentials: 'include' },
         )
         if (!res.ok) throw new Error(`GET /api/notes → ${res.status}`)
@@ -158,9 +158,7 @@ export function LessonNotes({ lessonId }: Props) {
       {expanded && (
         <div className="border-t border-border px-5 py-4 space-y-3">
           {loading ? (
-            <div className="flex items-center justify-center py-4">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            </div>
+            <Skeleton label="Загружаем заметку…" shape="text" count={5} />
           ) : (
             <>
               {loadFailed && (

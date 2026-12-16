@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Search, UserPlus, X } from 'lucide-react'
@@ -100,7 +101,7 @@ function StudentPicker({ selected, onChange, disabled }: { selected: StudentOpti
           </li>
         ))}
         {!loading && results.length === 0 && !error && <li className="px-3 py-4 text-sm text-muted-foreground">Ученики не найдены</li>}
-        {loading && <li className="flex items-center gap-2 px-3 py-4 text-sm text-muted-foreground" role="status"><Loader2 aria-hidden="true" size={15} className="animate-spin" />Загружаем…</li>}
+        {loading && <li className="px-3"><Skeleton label="Загружаем…" count={2} /></li>}
       </ul>
       {limitReached && <p className="text-sm text-muted-foreground">Можно выбрать не больше {BROADCAST_LIMITS.recipients} учеников. Для большей аудитории выберите «Все активные ученики».</p>}
       {/* Кнопка остаётся на месте во время загрузки: иначе фокус клавиатуры улетел бы на body. */}

@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 
@@ -36,7 +37,7 @@ function Detail({ courseId, onClose }: { courseId: number; onClose: () => void }
   const current = state?.id === courseId ? state : null
   return <section className="student-analytics__section" aria-label="Курс по урокам" id="learning-analytics-course">
     <div className="student-analytics__section-header"><h2>{current?.data ? <>Курс по урокам: <Link href={current.data.href}>{current.data.title}</Link></> : 'Курс по урокам'}</h2><button type="button" onClick={onClose}>Закрыть</button></div>
-    {!current && <p role="status">Загружаем уроки курса…</p>}
+    {!current && <Skeleton label="Загружаем уроки курса…" shape="table" count={5} />}
     {current?.error && <p role="alert">{current.error}</p>}
     {current?.data && <>
       <p className="student-analytics__notice">Начали курс: {current.data.started}. «Прошли» - доля от начавших. Выделен урок, после которого проходящих стало меньше всего.</p>
@@ -85,7 +86,7 @@ export function LearningAnalyticsManager() {
         {data?.roadmaps.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
       </select></label>
     </div>
-    {loading && <p role="status">Загружаем аналитику курсов…</p>}
+    {loading && (data ? <p role="status">Обновляем аналитику курсов…</p> : <Skeleton label="Загружаем аналитику курсов…" shape="table" count={5} />)}
     {result?.error && <p role="alert">{result.error}</p>}
     {data && <>
       <section className="student-analytics__section" aria-label="Роадмапы">

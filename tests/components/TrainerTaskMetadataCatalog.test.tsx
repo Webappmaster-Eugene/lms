@@ -3,10 +3,9 @@ import { render, screen, within } from '@testing-library/react'
 
 const find = vi.hoisted(() => vi.fn())
 vi.mock('next/link', async () => (await import('../helpers/component-mocks')).linkMock())
-vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => '/trainer/tasks', useRouter: () => ({ replace: vi.fn() }) }))
 vi.mock('@/components/ui/ShareButton', () => ({ ShareButton: () => null }))
-vi.mock('@/lib/payload', () => ({ getPayload: async () => ({ auth: async () => ({ user: null }), find }) }))
+vi.mock('@/server/learning-request', () => ({ getLearningRequest: async () => ({ payload: { find }, user: null, req: {} }) }))
 vi.mock('@/server/trainer-access', () => ({ getTrainerAccess: async () => ({ admin: true, canAccessTask: () => true }) }))
 
 const { default: AllTasksPage } = await import('@/app/(frontend)/(lists)/trainer/tasks/page')

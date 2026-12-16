@@ -1,7 +1,8 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ExternalLink, Play, Clock, Loader2, RotateCw } from 'lucide-react'
+import { ExternalLink, Play, Clock, RotateCw } from 'lucide-react'
 
 import { useVideoMemory } from '@/hooks/use-video-memory'
 import { toggleLessonFullscreen } from '@/lib/lesson-fullscreen'
@@ -140,6 +141,7 @@ export function VideoPlayer({ memoryId, title, videoUrl, displayMode, descriptio
       <VideoHeading title={title} description={description} durationMinutes={durationMinutes} />
       <div data-lesson-video="embed" className="relative aspect-video w-full overflow-hidden rounded-xl border border-border">
         <iframe
+          loading="lazy"
           src={getEmbedUrl(videoUrl)}
           title={title}
           className="absolute inset-0 h-full w-full"
@@ -317,9 +319,8 @@ function LessonVideo({ memoryId, title, videoUrl, description, durationMinutes }
     <div className="space-y-3">
       {!recording && <VideoHeading title={title} description={description} durationMinutes={durationMinutes} />}
       {mode === 'retrying' ? (
-        <div role="status" className="flex aspect-video w-full items-center justify-center gap-3 rounded-xl border border-border bg-card p-6 text-muted-foreground">
-          <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />
-          Видео не открылось, пробуем ещё раз…
+        <div className="grid aspect-video w-full content-center gap-3 rounded-xl border border-border bg-card p-6 text-center text-muted-foreground">
+          <Skeleton label="Видео не открылось, пробуем ещё раз…" shape="slide" showLabel />
         </div>
       ) : mode === 'unavailable' ? (
         <div role="alert" className="space-y-3 rounded-xl border border-border bg-card p-6">

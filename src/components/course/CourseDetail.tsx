@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
+import { PageSkeleton } from '@/components/ui/PageSkeleton'
 import { getLearningRequest } from '@/server/learning-request'
 import { notFound, redirect } from 'next/navigation'
 import { getLearningAccess } from '@/server/learning-access'
@@ -39,6 +40,15 @@ export async function courseDetailTitle(slug: string, area: CourseArea): Promise
 
 /** Страница курса и страница буткемпа: одна программа, разные разделы меню. */
 export async function CourseDetail({ slug, area, navigation }: { slug: string; area: CourseArea; navigation?: ReactNode }) {
+  const data = await loadCourse(slug, area)
+  return (
+    <Suspense key={data.course.id} fallback={<PageSkeleton layout="course" label="Загружаем программу курса…" />}>
+      <CourseProgramme {...data} navigation={navigation} />
+    </Suspense>
+  )
+}
+
+async function loadCourse(slug: string, area: CourseArea) {
   const { payload, user, req } = await getLearningRequest()
   if (!user) redirect('/login')
   const access = await getLearningAccess(payload, user, req)
@@ -61,8 +71,12 @@ export async function CourseDetail({ slug, area, navigation }: { slug: string; a
   // Буткемп не показывается в «Курсах»: старые ссылки из писем и уведомлений ведут в его раздел.
   // Редирект временный: постоянный браузер запомнит, и снятый флаг оставит курс за 404.
   if ((course.isBootcamp === true) !== (area === 'bootcamp')) return course.isBootcamp ? redirect(coursePath(course)) : notFound()
-  const bootcamp = area === 'bootcamp'
+  return { course, payload, user, req, access, bootcamp: area === 'bootcamp' }
+}
 
+type ProgrammeProps = Awaited<ReturnType<typeof loadCourse>> & { navigation?: ReactNode }
+
+async function CourseProgramme({ course, payload, user, req, access, bootcamp, navigation }: ProgrammeProps) {
   const [loadedSectionDocs, loadedLessonDocs, progressDocs, roadmapDocs, courseContent] = await Promise.all([
     collectAllPages(
       ({ page, limit }) =>

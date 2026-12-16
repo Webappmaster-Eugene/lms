@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import ReactMarkdown from 'react-markdown'
@@ -16,7 +17,7 @@ import { interviewStarter, interviewLanguage } from '@/lib/trainer/interview'
 import type { RuntimePreview } from '@/server/trainer/runtime'
 import { apiFetch, readJson } from '@/lib/http-client'
 
-const FrontendEditor = dynamic(() => import('@/components/trainer/FrontendEditor').then((module) => module.FrontendEditor), { ssr: false, loading: () => <p className="p-4 text-sm">Загружаем редактор проекта…</p> })
+const FrontendEditor = dynamic(() => import('@/components/trainer/FrontendEditor').then((module) => module.FrontendEditor), { ssr: false, loading: () => <Skeleton label="Загружаем редактор проекта…" shape="code" count={8} /> })
 
 function elapsed(start: string, end: string | null, now: number): string {
   const seconds = Math.max(0, Math.floor(((end ? Date.parse(end) : now) - Date.parse(start)) / 1000))
@@ -185,7 +186,7 @@ export function InterviewWorkspace({ token }: { token: string }) {
   if (!room) return (
     <div className="space-y-4" aria-live="polite">
       <h1 className="text-2xl font-bold">Комната собеседования</h1>
-      <p>{state.error || 'Подключаемся к комнате…'}</p>
+      {state.error ? <p>{state.error}</p> : <Skeleton label="Подключаемся к комнате…" shape="code" count={6} />}
       <Link href="/trainer" className="underline">Вернуться в тренажёр</Link>
     </div>
   )

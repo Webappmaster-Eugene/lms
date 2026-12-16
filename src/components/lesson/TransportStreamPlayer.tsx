@@ -1,7 +1,8 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Loader2, Pause, Play, Volume2, VolumeX } from 'lucide-react'
+import { Pause, Play, Volume2, VolumeX } from 'lucide-react'
 
 import { useVideoMemory } from '@/hooks/use-video-memory'
 import { lessonFullscreenTarget } from '@/lib/lesson-fullscreen'
@@ -240,7 +241,7 @@ export function TransportStreamPlayer({ src, memoryKey, durationMinutes, onFailu
           />
           {!ready && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-white/70" />
+              <Skeleton label="Загружаем видео…" shape="slide" className="block w-full text-white" />
             </div>
           )}
         </div>

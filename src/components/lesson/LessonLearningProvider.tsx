@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { readVideoPositions, type LearningState, type VideoPosition, type VideoPositions } from '@/lib/learning-state'
 
@@ -119,9 +120,9 @@ export function LessonLearningProvider({ lessonId, userId, initialState, childre
   const context = useMemo(() => ({ lessonId, userId, ready, positions, save }), [lessonId, userId, ready, positions, save])
   return (
     <Context.Provider value={context}>
-      <p role="status" className="text-xs text-muted-foreground">
-        {status === 'loading' ? 'Загружаем место остановки…' : status === 'auth' ? 'Для синхронизации места остановки войдите в аккаунт снова.' : status === 'offline' ? 'Место остановки сохранено на этом устройстве. Синхронизируем, когда соединение восстановится.' : 'Место остановки сохраняется в аккаунте - можно продолжить с другого устройства.'}
-      </p>
+      {status === 'loading' ? <Skeleton label="Загружаем место остановки…" shape="line" count={1} className="block h-4 max-w-sm" /> : <p role="status" className="text-xs text-muted-foreground">
+        {status === 'auth' ? 'Для синхронизации места остановки войдите в аккаунт снова.' : status === 'offline' ? 'Место остановки сохранено на этом устройстве. Синхронизируем, когда соединение восстановится.' : 'Место остановки сохраняется в аккаунте - можно продолжить с другого устройства.'}
+      </p>}
       {children}
     </Context.Provider>
   )

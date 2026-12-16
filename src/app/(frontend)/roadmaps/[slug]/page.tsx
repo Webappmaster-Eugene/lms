@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { PageSkeleton } from '@/components/ui/PageSkeleton'
 import type { Metadata } from 'next'
 import { getLearningRequest } from '@/server/learning-request'
 import { notFound, redirect } from 'next/navigation'
@@ -52,6 +54,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function RoadmapDetailPage({ params }: Props) {
+  const data = await loadRoadmap(params)
+  return (
+    <Suspense key={data.roadmap.id} fallback={<PageSkeleton layout="roadmap" label="Загружаем роадмап…" />}>
+      <RoadmapBody {...data} />
+    </Suspense>
+  )
+}
+
+async function loadRoadmap(params: Props['params']) {
   const slug = routeSlug((await params).slug)
   const { payload, user, req } = await getLearningRequest()
   if (!user) redirect('/login')
@@ -72,6 +83,10 @@ export default async function RoadmapDetailPage({ params }: Props) {
 
   const roadmap = roadmapResult.docs[0]
   if (!roadmap || !access.canBrowseRoadmap(roadmap.id)) return notFound()
+  return { roadmap, payload, user, req, access }
+}
+
+async function RoadmapBody({ roadmap, payload, user, req, access }: Awaited<ReturnType<typeof loadRoadmap>>) {
   const roadmapDescription = lexicalPlainText(roadmap.description)
 
   const content = await getRoadmapContent(payload, roadmap.id, req)

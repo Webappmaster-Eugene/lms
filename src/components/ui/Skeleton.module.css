@@ -1,0 +1,121 @@
+.root { display: block; }
+.text { max-width: 48rem; }
+
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.body {
+  --fill: color-mix(in srgb, currentColor 12%, transparent);
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  padding-block: 0.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .body { animation: breathe 1.8s ease-in-out infinite; }
+}
+
+@keyframes breathe {
+  50% { opacity: 0.58; }
+}
+
+.item,
+.item::before,
+.item::after {
+  border-radius: 0.35rem;
+  background: var(--fill);
+}
+
+.item {
+  height: 0.75rem;
+  width: 92%;
+}
+
+.item:nth-child(even) { width: 78%; }
+.item:last-child { width: 52%; }
+
+.rows .item,
+.cards .item,
+.form .item {
+  display: grid;
+  gap: 0.6rem;
+  width: 100%;
+  height: auto;
+  background: none;
+  padding: 0.45rem 0;
+}
+
+.rows .item::before,
+.cards .item::before,
+.form .item::before,
+.rows .item::after,
+.cards .item::after,
+.form .item::after {
+  content: '';
+  height: 0.85rem;
+  width: min(76%, 23rem);
+}
+
+.rows .item::after,
+.cards .item::after {
+  width: min(48%, 15rem);
+  height: 0.65rem;
+}
+
+.cards .item {
+  box-sizing: border-box;
+  padding: 1.25rem;
+  gap: 1rem;
+  border: 1px solid var(--fill);
+  border-radius: 0.75rem;
+}
+
+.form .item::before { width: min(40%, 9rem); }
+.form .item::after { width: 100%; height: 2.75rem; }
+.table .item {
+  width: 100%;
+  height: 1rem;
+  margin-block: 0.6rem;
+  background: linear-gradient(to right, var(--fill) 26%, transparent 26% 32%, var(--fill) 32% 46%, transparent 46% 52%, var(--fill) 52% 66%, transparent 66% 72%, var(--fill) 72% 86%, transparent 86%);
+}
+
+.code {
+  gap: 0.65rem;
+  padding: 1rem;
+  max-width: 40rem;
+}
+
+.code .item:nth-child(even) { margin-left: 7%; width: 56%; }
+.code .item:nth-child(3n) { margin-left: 14%; width: 41%; }
+
+.diagram {
+  justify-items: center;
+  gap: 1.5rem;
+}
+
+.diagram .item {
+  position: relative;
+  height: 2.25rem;
+  width: min(45%, 12rem);
+}
+
+.diagram .item + .item::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  height: 1.5rem;
+  width: 2px;
+}
+
+.slide { width: 68%; max-width: 32rem; margin-inline: auto; }
+.slide .item:first-child { width: 58%; height: 1.25rem; }
+.line { padding: 0; }
+.line .item { width: 100%; }

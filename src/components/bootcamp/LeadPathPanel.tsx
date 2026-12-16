@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, useDocumentInfo } from '@payloadcms/ui'
@@ -66,7 +67,7 @@ export function LeadPathPanel() {
   }, [enrollmentStatus, revoking, refundPending])
 
   if (id === undefined || id === null) return null
-  if (!state) return <div className="enrollment">{error ? <p className="enrollment__error" role="alert">{error}</p> : <p className="enrollment__hint">Загружаем путь заявки…</p>}</div>
+  if (!state) return <div className="enrollment">{error ? <p className="enrollment__error" role="alert">{error}</p> : <Skeleton label="Загружаем путь заявки…" shape="cards" />}</div>
 
   const { lead, enrollment } = state
   const streamOptions = state.defaults.streams ?? [{ group: state.defaults.group, title: state.defaults.group }]

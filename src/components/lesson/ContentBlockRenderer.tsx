@@ -49,7 +49,7 @@ export function ContentBlockRenderer({ blocks, learningVideos = [] }: Props) {
           const memoryId = learningVideos.find((video) => video.index === index)?.id
           return (
             <div key={block.id ?? index} id={memoryId ? `video-${memoryId}` : undefined}>
-              {renderBlock({ ...block }, memoryId, anchorPrefix(index), notesIndexes.indexOf(index) + 1)}
+              {renderBlock({ ...block }, index, memoryId, anchorPrefix(index), notesIndexes.indexOf(index) + 1)}
             </div>
           )
         })}
@@ -58,14 +58,14 @@ export function ContentBlockRenderer({ blocks, learningVideos = [] }: Props) {
   )
 }
 
-function renderBlock(block: ContentBlock, memoryId?: string, anchorPrefix?: string, notesOrdinal = 0) {
+function renderBlock(block: ContentBlock, index: number, memoryId?: string, anchorPrefix?: string, notesOrdinal = 0) {
   switch (block.blockType) {
     case 'text':
       return renderTextBlock(block)
     case 'video':
       return renderVideoBlock(block, memoryId)
     case 'image':
-      return renderImageBlock(block)
+      return renderImageBlock(block, index)
     case 'link':
       return renderLinkBlock(block)
     case 'miro':
@@ -126,7 +126,7 @@ function renderVideoBlock(block: ContentBlock, memoryId?: string) {
   )
 }
 
-function renderImageBlock(block: ContentBlock) {
+function renderImageBlock(block: ContentBlock, index: number) {
   const image = block.image as { url?: string; alt?: string; width?: number | null; height?: number | null } | null
 
   if (!image?.url) return null
@@ -138,6 +138,8 @@ function renderImageBlock(block: ContentBlock) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={image.url}
+          loading={index < 2 ? 'eager' : 'lazy'}
+          decoding="async"
           alt={(block.altText as string) ?? image.alt ?? ''}
           width={image.width ?? undefined}
           height={image.height ?? undefined}

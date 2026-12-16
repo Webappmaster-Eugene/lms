@@ -1,18 +1,16 @@
 import type { Metadata } from 'next'
-import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import { SavedList } from '@/components/bookmarks/SavedList'
 import { loadSaved } from '@/lib/bookmarks'
-import { getPayload } from '@/lib/payload'
+import { getLearningRequest } from '@/server/learning-request'
 
 export const metadata: Metadata = {
   title: 'Сохранённое',
 }
 
 export default async function SavedPage() {
-  const payload = await getPayload()
-  const { user } = await payload.auth({ headers: await headers() })
+  const { payload, user } = await getLearningRequest()
   if (!user) redirect('/login')
 
   const items = await loadSaved(payload, user.id, user)

@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, useRef, useEffect, useId } from 'react'
-import { Search, Loader2, BookOpen, Code2, Compass, GraduationCap, Map, Tent } from 'lucide-react'
+import { Search, BookOpen, Code2, Compass, GraduationCap, Map, Tent } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { cn } from '@/lib/utils'
 import { useHydrated } from '@/hooks/use-hydrated'
 import { coursePath } from '@/lib/course-path'
@@ -47,12 +48,12 @@ const TYPE_ICONS: Record<ResultType, typeof Map> = {
 }
 
 /** `fields` — где искать: у гайда название короткое, а суть часто только в описании. */
-async function fetchDocs<T>(collection: string, q: string, limit: number, extra = '', fields = ['title']): Promise<T[]> {
+async function fetchDocs<T>(collection: string, q: string, signal: AbortSignal, limit: number, extra = '', fields = ['title']): Promise<T[]> {
   const value = encodeURIComponent(q)
   const match = fields.length === 1 ? `where[${fields[0]}][contains]=${value}` : fields.map((field, i) => `where[or][${i}][${field}][contains]=${value}`).join('&')
   const res = await fetch(
     `/api/${collection}?${match}&where[isPublished][equals]=true&limit=${limit}${extra || '&depth=0&select[title]=true&select[slug]=true'}`,
-    { credentials: 'include' },
+    { credentials: 'include', signal },
   )
   if (!res.ok) throw new Error(`GET /api/${collection} → ${res.status}`)
   const data = (await res.json()) as { docs?: T[] }
@@ -80,7 +81,7 @@ export function SearchBar({ autoFocus, onNavigate, hotkey, trainerEnabled = true
   const router = useRouter()
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Ответы приходят не по порядку: медленный ответ на «ре» не должен затереть «react».
-  const requestRef = useRef(0)
+  const requestRef = useRef<AbortController | null>(null)
   const listId = useId()
 
   useEffect(() => {
@@ -90,7 +91,11 @@ export function SearchBar({ autoFocus, onNavigate, hotkey, trainerEnabled = true
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+      requestRef.current?.abort()
+    }
   }, [])
 
   useEffect(() => {
@@ -110,26 +115,20 @@ export function SearchBar({ autoFocus, onNavigate, hotkey, trainerEnabled = true
   }, [hotkey])
 
   async function search(q: string) {
-    const request = ++requestRef.current
-    if (q.trim().length < 2) {
-      setResults([])
-      setSearched(null)
-      setFailed(false)
-      setOpen(false)
-      return
-    }
-
+    const controller = new AbortController()
+    requestRef.current = controller
+    const { signal } = controller
     setLoading(true)
     try {
       // Закрытые гайды и черновики отсекает access коллекции, как и закрытые курсы.
       const [roadmaps, courses, lessons, tasks, guides] = await Promise.all([
-        fetchDocs<Doc>('roadmaps', q, 3),
-        fetchDocs<Doc & { isBootcamp?: boolean | null }>('courses', q, 5, '&depth=0&select[title]=true&select[slug]=true&select[isBootcamp]=true'),
-        fetchDocs<Doc>('lessons', q, 5),
-        trainerEnabled ? fetchDocs<TaskDoc>('trainer-tasks', q, 5, '&depth=1&select[title]=true&select[slug]=true&select[topic]=true') : Promise.resolve([]),
-        fetchDocs<Doc>('guides', q, 3, '', ['title', 'summary']),
+        fetchDocs<Doc>('roadmaps', q, signal, 3),
+        fetchDocs<Doc & { isBootcamp?: boolean | null }>('courses', q, signal, 5, '&depth=0&select[title]=true&select[slug]=true&select[isBootcamp]=true'),
+        fetchDocs<Doc>('lessons', q, signal, 5),
+        trainerEnabled ? fetchDocs<TaskDoc>('trainer-tasks', q, signal, 5, '&depth=1&select[title]=true&select[slug]=true&select[topic]=true') : Promise.resolve([]),
+        fetchDocs<Doc>('guides', q, signal, 3, '', ['title', 'summary']),
       ])
-      if (request !== requestRef.current) return
+      if (signal.aborted) return
 
       const combined: SearchResult[] = [
         ...roadmaps.map((d) => ({ id: String(d.id), title: d.title, href: `/roadmaps/${d.slug}`, type: 'roadmap' as const })),
@@ -148,23 +147,28 @@ export function SearchBar({ autoFocus, onNavigate, hotkey, trainerEnabled = true
       setSearched(q)
       setFailed(false)
       setActive(-1)
-      setOpen(true)
     } catch (error) {
-      if (request !== requestRef.current) return
+      if (signal.aborted) return
       console.error('Поиск не удался', error)
       setResults([])
       setSearched(q)
       setFailed(true)
-      setOpen(true)
     } finally {
-      if (request === requestRef.current) setLoading(false)
+      if (!signal.aborted) setLoading(false)
     }
   }
 
   function handleChange(value: string) {
     setQuery(value)
     if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => search(value), 300)
+    requestRef.current?.abort()
+    setLoading(false)
+    setSearched(null)
+    setResults([])
+    setActive(-1)
+    const valid = value.trim().length >= 2
+    setOpen(valid)
+    if (valid) debounceRef.current = setTimeout(() => search(value), 300)
   }
 
   function navigate(result: SearchResult) {
@@ -195,7 +199,7 @@ export function SearchBar({ autoFocus, onNavigate, hotkey, trainerEnabled = true
     }
   }
 
-  const expanded = open && searched !== null
+  const expanded = open && (loading || searched !== null)
   const optionId = (index: number) => `${listId}-${index}`
 
   return (
@@ -215,29 +219,28 @@ export function SearchBar({ autoFocus, onNavigate, hotkey, trainerEnabled = true
           value={query}
           onChange={(e) => handleChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          onFocus={() => searched !== null && setOpen(true)}
+          onFocus={() => query.trim().length >= 2 && setOpen(true)}
           placeholder={trainerEnabled ? 'Поиск курсов, уроков и задач...' : 'Поиск курсов и уроков...'}
           autoFocus={autoFocus}
           className="w-full rounded-lg border border-input bg-background py-2 pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20"
         />
-        {loading ? (
-          <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
-        ) : (
-          hotkey &&
-          !query && (
-            <kbd
-              title="Нажмите «/» или Ctrl+K, чтобы начать поиск"
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-border px-1.5 font-mono text-xs text-muted-foreground"
-            >
-              /
-            </kbd>
-          )
+        {hotkey && !query && (
+          <kbd
+            title="Нажмите «/» или Ctrl+K, чтобы начать поиск"
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-border px-1.5 font-mono text-xs text-muted-foreground"
+          >
+            /
+          </kbd>
         )}
       </div>
 
       {expanded && (
         <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-border bg-card shadow-xl">
-          {results.length > 0 ? (
+          {loading ? (
+            <div id={listId} className="px-4">
+              <Skeleton label="Ищем материалы…" />
+            </div>
+          ) : results.length > 0 ? (
             <ul id={listId} role="listbox" aria-label="Результаты поиска">
               {results.map((result, index) => {
                 const Icon = TYPE_ICONS[result.type]

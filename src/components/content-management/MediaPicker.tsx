@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useRef, useState } from 'react'
 
 import type { Media } from '@/payload-types'
@@ -91,7 +92,7 @@ export function MediaPicker({ value, onChange, label, id, imageOnly = false, dis
         <button type="button" disabled={disabled || uploading} className={buttonClass} onClick={() => { setPage(1); setQuery(search.trim()); setReload((current) => current + 1) }}>Найти</button>
       </div>
       {catalogError && <div role="alert" className="space-y-2 text-sm text-destructive"><p>{catalogError}</p><button type="button" className={buttonClass} disabled={disabled} onClick={() => setReload((current) => current + 1)}>Повторить загрузку</button></div>}
-      {loading ? <p role="status" className="text-sm text-muted-foreground">Загружаем файлы…</p> : !catalogError && <>
+      {loading ? <Skeleton label="Загружаем файлы…" /> : !catalogError && <>
         <div className="grid gap-2 sm:grid-cols-2">
           {catalog.docs.map((file) => <button key={file.id} type="button" disabled={disabled || uploading} className={`${buttonClass} min-w-0 text-left`} onClick={() => { setSelected(file); onChange(file.id); setOpen(false) }}><span className="block break-all font-medium">{file.filename || `Файл №${file.id}`}</span><span className="text-xs text-muted-foreground">{file.alt || file.mimeType || 'Материал курса'}</span></button>)}
         </div>

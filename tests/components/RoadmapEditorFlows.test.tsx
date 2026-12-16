@@ -231,7 +231,7 @@ describe('редактор роадмапа целиком', () => {
   async function openEditor() {
     const user = userEvent.setup()
     render(<RoadmapEditorClient roadmapId={ROADMAP_ID} />)
-    expect(screen.getByText('Загрузка роадмапа...')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Загрузка роадмапа…')
     await screen.findByText(/Frontend React/)
     return user
   }

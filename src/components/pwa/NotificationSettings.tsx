@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { BellRing, Mail } from 'lucide-react'
@@ -142,7 +143,7 @@ export function NotificationSettings() {
       <section className="rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="push-heading">
         <h2 id="push-heading" className="flex items-center gap-3 text-lg font-semibold"><BellRing className="h-5 w-5 shrink-0" aria-hidden="true" />Уведомления на этом устройстве</h2>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Ответы ментора, достижения, сертификаты и учебные напоминания могут приходить, даже когда приложение закрыто.</p>
-        {!settings ? <p className="mt-4 text-sm" role="status">Загружаем настройки…</p> : !settings.pushConfigured ? <p className="mt-4 text-sm text-muted-foreground">Уведомления на телефон ещё настраиваются. Все сообщения доступны в колокольчике на сайте.</p> : needsHomeScreen ? <p className="mt-4 text-sm">Сначала добавьте приложение на экран «Домой» и откройте его с иконки. <Link href="/settings/app" className="text-primary underline underline-offset-4">Как установить приложение</Link></p> : !supported ? <p className="mt-4 text-sm">Этот браузер не поддерживает push. Используйте современный браузер или установленное приложение.</p> : denied ? <p className="mt-4 text-sm">Уведомления запрещены в настройках браузера или телефона. Разрешите их для MentorCareer и обновите страницу.</p> : (
+        {!settings ? !error && <Skeleton label="Загружаем настройки…" count={1} /> : !settings.pushConfigured ? <p className="mt-4 text-sm text-muted-foreground">Уведомления на телефон ещё настраиваются. Все сообщения доступны в колокольчике на сайте.</p> : needsHomeScreen ? <p className="mt-4 text-sm">Сначала добавьте приложение на экран «Домой» и откройте его с иконки. <Link href="/settings/app" className="text-primary underline underline-offset-4">Как установить приложение</Link></p> : !supported ? <p className="mt-4 text-sm">Этот браузер не поддерживает push. Используйте современный браузер или установленное приложение.</p> : denied ? <p className="mt-4 text-sm">Уведомления запрещены в настройках браузера или телефона. Разрешите их для MentorCareer и обновите страницу.</p> : (
           <div className="mt-4 flex flex-wrap gap-3">
             <button type="button" disabled={busy} className={subscribed ? secondaryClass : buttonClass} onClick={subscribed ? disableDevice : enablePush}>{subscribed ? 'Отключить на этом устройстве' : 'Включить уведомления'}</button>
             {subscribed && <button type="button" disabled={busy || !preferences?.pushEnabled} className={secondaryClass} onClick={() => void action(async () => { await request('/api/push/test', 'POST', {}); setNotice('Проверочное уведомление поставлено в очередь. Оно появится на устройстве после отправки.'); })}>Отправить проверочное уведомление</button>}

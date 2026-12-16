@@ -1,20 +1,18 @@
 import type { Metadata } from 'next'
-import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import { NotesList } from '@/components/lesson/NotesList'
 import { relationKey } from '@/lib/course-lessons'
 import type { NoteEntry } from '@/lib/notes'
 import { collectAllPages } from '@/lib/paginate'
-import { getPayload } from '@/lib/payload'
+import { getLearningRequest } from '@/server/learning-request'
 
 export const metadata: Metadata = {
   title: 'Мои заметки',
 }
 
 export default async function NotesPage() {
-  const payload = await getPayload()
-  const { user } = await payload.auth({ headers: await headers() })
+  const { payload, user } = await getLearningRequest()
   if (!user) redirect('/login')
 
   const notes = await collectAllPages(

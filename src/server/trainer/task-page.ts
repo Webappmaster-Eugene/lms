@@ -1,15 +1,13 @@
 import 'server-only'
 
 import { cache } from 'react'
-import { headers } from 'next/headers'
-import { getPayload } from '@/lib/payload'
+import { getLearningRequest } from '@/server/learning-request'
 import { getTrainerAccess } from '@/server/trainer-access'
 
 /** React cache действует только внутри запроса: metadata и страница делят чтение. */
 export const getTrainerTaskPage = cache(async (topicSlug: string, taskSlug: string) => {
-  const payload = await getPayload()
-  const { user } = await payload.auth({ headers: await headers() })
-  const scope = await getTrainerAccess(payload, user)
+  const { payload, user, req } = await getLearningRequest()
+  const scope = await getTrainerAccess(payload, user, req)
   const topics = await payload.find({
     collection: 'trainer-topics', depth: 0,
     where: { slug: { equals: topicSlug }, isPublished: { equals: true }, ...(scope.admin ? {} : { id: { in: scope.browseTopicIds.length ? scope.browseTopicIds : [-1] } }) },

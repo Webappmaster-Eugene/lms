@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { PageSkeleton } from '@/components/ui/PageSkeleton'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CheckCircle2, Clock, Compass, Globe } from 'lucide-react'
@@ -22,7 +24,15 @@ type Props = {
   searchParams: Promise<{ category?: string | string[] }>
 }
 
-export default async function GuidesPage({ searchParams }: Props) {
+export default function GuidesPage(props: Props) {
+  return (
+    <Suspense fallback={<PageSkeleton label="Загружаем гайды…" />}>
+      <GuideList {...props} />
+    </Suspense>
+  )
+}
+
+async function GuideList({ searchParams }: Props) {
   const { payload, user, req } = await getLearningRequest()
   const requestedParam = (await searchParams).category
   const requestedSlug = Array.isArray(requestedParam) ? requestedParam[0] : requestedParam

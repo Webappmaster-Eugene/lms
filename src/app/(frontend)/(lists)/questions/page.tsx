@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
-import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import { MyQuestions } from '@/components/questions/MyQuestions'
-import { getPayload } from '@/lib/payload'
+import { getLearningRequest } from '@/server/learning-request'
 import { authorId } from '@/lib/comment-threads'
 import { loadQuestionThreads } from '@/lib/questions'
 
@@ -12,8 +11,7 @@ export const metadata: Metadata = {
 }
 
 export default async function QuestionsPage() {
-  const payload = await getPayload()
-  const { user } = await payload.auth({ headers: await headers() })
+  const { payload, user } = await getLearningRequest()
   if (!user) redirect('/login')
 
   const threads = await loadQuestionThreads(payload, user)

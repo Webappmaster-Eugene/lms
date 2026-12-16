@@ -45,6 +45,16 @@ describe('содержимое урока', () => {
     })
   })
 
+  it('сразу загружает картинку в начале урока и откладывает дальнюю', () => {
+    const image = { blockType: 'image', altText: 'Фото', image: { url: '/photo.jpg', width: 800, height: 600 } }
+    renderBlocks([image, { blockType: 'text', content: lexical('Текст') }, { ...image, image: { ...image.image, url: '/diagram.jpg' } }])
+    const [first, later] = screen.getAllByRole('img')
+    expect(first).toHaveAttribute('loading', 'eager')
+    expect(later).toHaveAttribute('loading', 'lazy')
+    expect(later).toHaveAttribute('width', '800')
+    expect(later).toHaveAttribute('height', '600')
+  })
+
   describe('виды блоков', () => {
     it('презентация показывается листалкой со своим названием и описанием', () => {
       renderBlocks([{

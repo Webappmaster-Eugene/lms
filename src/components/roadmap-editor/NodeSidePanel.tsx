@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useCallback, useId } from 'react'
 
 import { useAsyncData } from '@/hooks/use-async-data'
@@ -408,7 +409,7 @@ function ExtraChecklist({ label, hint, unknownLabel, options, loading, selected,
     <FieldGroup label={`${label} (${selected.length})`}>
       <span style={hintStyle}>{hint}</span>
       {loading ? (
-        <span style={hintStyle}>Загружаем список…</span>
+        <Skeleton label="Загружаем список…" shape="text" />
       ) : options.failed ? (
         <span role="alert" style={{ ...hintStyle, color: '#fca5a5' }}>Список не загрузился. Привязки сохранятся как есть.</span>
       ) : items.length === 0 ? (

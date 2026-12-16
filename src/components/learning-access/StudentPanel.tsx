@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { CreatedStudent, StudentCredentials, StudentDetails, StudentProfile } from './contracts'
 import { result } from './request'
@@ -106,7 +107,7 @@ export function StudentCard({ userId, disabled, onBusy, onChanged, onDeleted, on
     void run(async () => { await send(`${base}/${userId}`, 'PATCH', { ...draft, telegram: draft.telegram || null }); reload() })
   }
 
-  if (!student) return error ? <div role="alert" className="learning-access__error"><p>{error}</p><button type="button" onClick={() => setAttempt(attempt + 1)}>Загрузить снова</button></div> : <p role="status">Загружаем ученика…</p>
+  if (!student) return error ? <div role="alert" className="learning-access__error"><p>{error}</p><button type="button" onClick={() => setAttempt(attempt + 1)}>Загрузить снова</button></div> : <Skeleton label="Загружаем ученика…" shape="form" />
   const impact = details?.impact
   return <section className="student-panel" aria-label="Карточка ученика">
     <p className="student-panel__line"><span>{student.email}</span>{student.telegram && <span>{student.telegram}</span>}{!student.isActive && <strong>Отключён: войти не сможет</strong>}{student.freeze.active ? <strong>{freezeStatus(student)}</strong> : <span>{freezeStatus(student)}</span>}{student.freeze.active && student.freeze.note && <span>{student.freeze.note}</span>}</p>

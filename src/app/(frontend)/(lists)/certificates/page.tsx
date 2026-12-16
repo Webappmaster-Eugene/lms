@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
-import { getPayload } from '@/lib/payload'
-import { headers } from 'next/headers'
+import { getLearningRequest } from '@/server/learning-request'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Award } from 'lucide-react'
@@ -12,9 +11,7 @@ export const metadata: Metadata = {
 }
 
 export default async function CertificatesPage() {
-  const payload = await getPayload()
-  const headersList = await headers()
-  const { user } = await payload.auth({ headers: headersList })
+  const { payload, user } = await getLearningRequest()
 
   if (!user) redirect('/login')
 
@@ -22,6 +19,8 @@ export default async function CertificatesPage() {
     ({ page, limit }) =>
       payload.find({
         collection: 'certificates',
+        depth: 0,
+        select: { title: true, type: true, certificateNumber: true, issuedAt: true },
         where: { user: { equals: user.id } },
         sort: ['-issuedAt', 'id'],
         page,

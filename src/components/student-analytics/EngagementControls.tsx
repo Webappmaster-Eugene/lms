@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useState } from 'react'
 import { apiFetch, readJson } from '@/lib/http-client'
 import { moscowDay } from '@/lib/learning-analytics'
@@ -30,7 +31,7 @@ export function useEngagement<T>(query: string) {
 
 export function EngagementStatus({ error, retry }: { error?: string; retry: () => void }) {
   return error ? <div role="alert"><p>{error}</p><button type="button" onClick={retry}>Повторить загрузку</button></div>
-    : <p role="status">Загружаем данные…</p>
+    : <Skeleton label="Загружаем данные…" shape="table" />
 }
 
 export type EngagementSelection = { period: string; from: string; to: string }

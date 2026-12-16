@@ -1,5 +1,4 @@
-import { getPayload } from '@/lib/payload'
-import { headers } from 'next/headers'
+import { getLearningRequest } from '@/server/learning-request'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Star } from 'lucide-react'
@@ -10,9 +9,6 @@ import { streakView } from '@/lib/streak'
 import { getProfileAvatar } from '@/server/profile/read'
 
 export async function Header({ trainerEnabled = true }: { trainerEnabled?: boolean } = {}) {
-  const payload = await getPayload()
-  const headersList = await headers()
-
   let isAuthenticated = false
   let userId: number | undefined
   let userName = ''
@@ -21,32 +17,26 @@ export async function Header({ trainerEnabled = true }: { trainerEnabled?: boole
   let streakDays = 0
 
   try {
-    const { user } = await payload.auth({ headers: headersList })
+    const { payload, user, req } = await getLearningRequest()
     if (user) {
       isAuthenticated = true
       userId = user.id
       userName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || 'Мой профиль'
-      if (user.avatar) {
-        try {
-          avatarUrl = (await getProfileAvatar(payload, user))?.url ?? null
-        } catch (error) {
-          console.error('Шапка: не удалось загрузить аватар', error)
-        }
-      }
       totalPoints = user.totalPoints ?? 0
 
-      // Загружаем streak
-      try {
-        const streakResult = await payload.find({
+      const [avatar, streak] = await Promise.allSettled([
+        user.avatar ? getProfileAvatar(payload, user, req) : null,
+        payload.find({
           collection: 'streaks',
           where: { user: { equals: user.id } },
+          depth: 0,
           limit: 1,
-        })
-        streakDays = streakView(streakResult.docs[0]).days
-      } catch (error) {
-        // Шапка есть на каждой странице: без серии она показывается дальше.
-        console.error('Шапка: не удалось загрузить серию', error)
-      }
+        }),
+      ])
+      if (avatar.status === 'fulfilled') avatarUrl = avatar.value?.url ?? null
+      else console.error('Шапка: не удалось загрузить аватар', avatar.reason)
+      if (streak.status === 'fulfilled') streakDays = streakView(streak.value.docs[0]).days
+      else console.error('Шапка: не удалось загрузить серию', streak.reason)
     }
   } catch (error) {
     console.error('Шапка: не удалось определить пользователя', error)

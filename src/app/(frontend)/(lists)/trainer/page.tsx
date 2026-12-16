@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { getPayload } from '@/lib/payload'
-import { headers } from 'next/headers'
+import { getLearningRequest } from '@/server/learning-request'
 import { Code2, ArrowRight, ListFilter } from 'lucide-react'
 import { getTrainerAccess } from '@/server/trainer-access'
 import { collectAllPages } from '@/lib/paginate'
@@ -12,10 +11,8 @@ export const metadata: Metadata = {
 }
 
 export default async function TrainerPage() {
-  const payload = await getPayload()
-  const headersList = await headers()
-  const { user } = await payload.auth({ headers: headersList })
-  const scope = await getTrainerAccess(payload, user)
+  const { payload, user, req } = await getLearningRequest()
+  const scope = await getTrainerAccess(payload, user, req)
 
   const topics = await collectAllPages(
     ({ page, limit }) =>

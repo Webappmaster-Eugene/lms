@@ -1,7 +1,8 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useState } from 'react'
-import { Map, ArrowLeft, Loader2 } from 'lucide-react'
+import { Map, ArrowLeft } from 'lucide-react'
 
 type RoadmapItem = {
   id: number
@@ -16,7 +17,6 @@ const S = {
   backLink: { display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#888', textDecoration: 'none' } as React.CSSProperties,
   title: { fontSize: 22, fontWeight: 700, color: '#e0e0e0', margin: 0 },
   subtitle: { marginTop: 4, fontSize: 14, color: '#888' },
-  loader: { display: 'flex', justifyContent: 'center', padding: '48px 0' },
   error: { borderRadius: 8, border: '1px solid #7f1d1d', background: '#1c0a0a', padding: '12px 16px', fontSize: 14, color: '#fca5a5' },
   empty: { borderRadius: 8, border: '1px solid #3a3a5c', background: '#252540', padding: '32px 16px', textAlign: 'center' as const, fontSize: 14, color: '#888' },
   emptyLink: { color: '#818cf8', textDecoration: 'underline' },
@@ -70,11 +70,7 @@ export function RoadmapSelector() {
         <a href="/admin/collections/roadmaps/create" style={{ ...S.emptyLink, display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>Создать роадмап</a>
       </div>
 
-      {isLoading && (
-        <div style={S.loader}>
-          <Loader2 style={{ width: 24, height: 24, color: '#888', animation: 'spin 1s linear infinite' }} />
-        </div>
-      )}
+      {isLoading && <Skeleton label="Загружаем роадмапы…" shape="cards" />}
 
       {error && <div style={S.error}>{error}</div>}
 

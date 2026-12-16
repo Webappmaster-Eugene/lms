@@ -1,7 +1,8 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Download, FileDown, Loader2, RotateCw } from 'lucide-react'
+import { Download, FileDown, RotateCw } from 'lucide-react'
 
 import { SlideDeck, type HistoryDirection } from '@/components/lesson/SlideDeck'
 import { AnnotationTools, PdfAnnotations, type AnnotationTool, type PdfMark } from '@/components/lesson/PdfAnnotations'
@@ -63,11 +64,10 @@ function Failure({ text, onRetry }: { text: string; onRetry: () => void }) {
 
 function Waiting({ text, detail }: { text: string; detail?: string | null }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center gap-2 p-4 text-center text-sm text-muted-foreground">
-      <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />
-      <p role="status">{text}</p>
+    <div className="absolute inset-0 grid content-center gap-2 overflow-hidden p-4 text-center text-sm">
+      <Skeleton label={text} shape="slide" count={4} />
       {/* Проценты меняются десятки раз за загрузку: внутри role="status" их зачитывали бы все подряд. */}
-      {detail && <span aria-hidden="true" className="tabular-nums">{detail}</span>}
+      {detail && <span aria-hidden="true" className="tabular-nums text-muted-foreground">{detail}</span>}
     </div>
   )
 }
@@ -337,7 +337,7 @@ function PdfDeck({ title, item, annotations }: { title: string; item: SlideItem;
             <ReadyPdfDeck key={key} name={name} item={item} pdf={view.pdf} aspect={view.aspect} annotations={annotations} />
           )
         : (
-            <div className="relative flex min-h-48 flex-col items-center justify-center gap-3 rounded-xl border border-border bg-card p-6">
+            <div className="relative flex aspect-video max-h-[max(12rem,calc(100dvh-12rem))] min-h-48 flex-col items-center justify-center gap-3 rounded-xl border border-border bg-card p-6">
               {view.status === 'loading'
                 ? <Waiting text={`Открываем «${name}»…`} detail={view.share === null ? null : `${Math.round(view.share * 100)}%`} />
                 : <>

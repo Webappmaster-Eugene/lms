@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname, useSearchParams } from 'next/navigation'
@@ -14,7 +15,7 @@ import type { AnyRoadmapNode, GraphEdge, GraphNode, NodeCourse } from './types'
 
 const RoadmapGraph = dynamic(() => import('./RoadmapGraph').then((module) => module.RoadmapGraph), {
   ssr: false,
-  loading: () => <div role="status" className="flex h-[650px] items-center justify-center rounded-xl border border-border bg-muted/20 text-sm text-muted-foreground sm:h-[800px]">Загружаем карту…</div>,
+  loading: () => <Skeleton label="Загружаем карту…" shape="diagram" count={5} className="grid h-[650px] content-center rounded-xl border border-border bg-muted/20 sm:h-[800px]" />,
 })
 
 function isTopicNode(node: AnyRoadmapNode): node is GraphNode {
@@ -68,7 +69,7 @@ export function RoadmapExplorer({ nodes, edges, looseCourses, nextStepNodeId, ma
         <div className="sm:hidden">
           <RoadmapTopicList nodes={topicNodes} looseCourses={looseCourses} managementRoadmapId={managementRoadmapId} selectedTopic={selectedTopic} onTopicChange={chooseTopic} />
         </div>
-        <div className="hidden h-[800px] animate-pulse rounded-xl border border-border bg-muted/40 sm:block" />
+        <Skeleton label="Загружаем карту…" shape="diagram" count={5} className="hidden h-[800px] content-center rounded-xl border border-border bg-muted/20 sm:grid" />
       </div>
     )
   }

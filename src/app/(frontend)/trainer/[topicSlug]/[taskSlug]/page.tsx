@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { PageSkeleton } from '@/components/ui/PageSkeleton'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -39,21 +41,41 @@ export default async function TaskPage({ params }: Props) {
   const { topicSlug, taskSlug } = await params
   const data = await getTrainerTaskPage(topicSlug, taskSlug)
   if (!data) notFound()
+  return (
+    <Suspense key={data.task.id} fallback={<PageSkeleton layout="task" label="Загружаем задачу…" />}>
+      <TaskBody data={data} topicSlug={topicSlug} />
+    </Suspense>
+  )
+}
+
+type TaskData = NonNullable<Awaited<ReturnType<typeof getTrainerTaskPage>>>
+
+async function TaskBody({ data, topicSlug }: { data: TaskData; topicSlug: string }) {
   const { payload, user, scope, topic, task } = data
 
   // Соседи по теме — для навигации «предыдущая / следующая».
-  const siblings = await collectAllPages(
-    ({ page, limit }) =>
-      payload.find({
-        collection: 'trainer-tasks',
-        where: { topic: { equals: topic.id }, isPublished: { equals: true }, ...(scope.admin ? {} : { id: { in: scope.accessibleTaskIds.length ? scope.accessibleTaskIds : [-1] } }) },
-        sort: ['order', 'id'],
-        select: { slug: true, title: true, order: true },
-        page,
-        limit,
-      }),
-    { label: `соседние задачи темы «${topic.slug}»` },
-  )
+  const [siblings, records, bookmarkId] = await Promise.all([
+    collectAllPages(
+      ({ page, limit }) =>
+        payload.find({
+          collection: 'trainer-tasks',
+          where: { topic: { equals: topic.id }, isPublished: { equals: true }, ...(scope.admin ? {} : { id: { in: scope.accessibleTaskIds.length ? scope.accessibleTaskIds : [-1] } }) },
+          sort: ['order', 'id'],
+          select: { slug: true, title: true, order: true },
+          page,
+          limit,
+        }),
+      { label: `соседние задачи темы «${topic.slug}»` },
+    ),
+    user ? payload.find({
+      collection: 'user-trainer-progress',
+      where: { user: { equals: user.id }, task: { equals: task.id } },
+      depth: 0,
+      select: { isCompleted: true, attempts: true, failedAttempts: true, userCode: true, language: true },
+      limit: 1,
+    }) : null,
+    user ? findBookmarkId(payload, user.id, { task: task.id }) : null,
+  ])
   const currentIndex = siblings.findIndex((item) => item.id === task.id)
   const previous = currentIndex > 0 ? siblings[currentIndex - 1] : null
   const next = currentIndex >= 0 && currentIndex < siblings.length - 1
@@ -93,21 +115,14 @@ export default async function TaskPage({ params }: Props) {
     savedLanguage: null,
   }
 
-  if (user) {
-    const records = await payload.find({
-      collection: 'user-trainer-progress',
-      where: { user: { equals: user.id }, task: { equals: task.id } },
-      limit: 1,
-    })
-    const record = records.docs[0]
-    if (record) {
-      progress = {
-        isCompleted: record.isCompleted === true,
-        attempts: record.attempts ?? 0,
-        failedAttempts: record.failedAttempts ?? 0,
-        savedCode: record.userCode ?? null,
-        savedLanguage: isTrainerLanguage(record.language) ? record.language : null,
-      }
+  const record = records?.docs[0]
+  if (record) {
+    progress = {
+      isCompleted: record.isCompleted === true,
+      attempts: record.attempts ?? 0,
+      failedAttempts: record.failedAttempts ?? 0,
+      savedCode: record.userCode ?? null,
+      savedLanguage: isTrainerLanguage(record.language) ? record.language : null,
     }
   }
 
@@ -143,8 +158,6 @@ export default async function TaskPage({ params }: Props) {
   const description =
     task.descriptionMd?.trim() ||
     (task.description ? lexicalToMarkdown(task.description) : '')
-
-  const bookmarkId = user ? await findBookmarkId(payload, user.id, { task: task.id }) : null
 
   const hints = Array.isArray(task.hints)
     ? task.hints.map((item, index) => ({ hint: String(item?.hint ?? ''), id: item?.id ?? String(index) }))

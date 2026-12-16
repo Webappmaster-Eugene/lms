@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useState, useEffect, useRef, useId, useCallback } from 'react'
 import { Bell, X } from 'lucide-react'
 import Link from 'next/link'
@@ -111,7 +112,7 @@ export function NotificationsBell({ userId }: { userId?: number }) {
               <>
                 {loadError && <div role="alert" className="px-4 py-3 text-sm text-destructive"><p>{loadError}</p><button type="button" onClick={reload} className="mt-1 min-h-11 text-primary underline">Повторить</button></div>}
                 {mutationError && <p role="alert" className="px-4 py-3 text-sm text-destructive">{mutationError}</p>}
-                {loading ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Загружаем уведомления…</p> : data.docs.length === 0 && !loadError ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Нет уведомлений</p> : data.docs.map((notification) => {
+                {loading ? <Skeleton label="Загружаем уведомления…" className="block px-4" /> : data.docs.length === 0 && !loadError ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Нет уведомлений</p> : data.docs.map((notification) => {
                   const content = <div className={`min-h-11 border-b border-border px-4 py-3 transition-colors ${notification.isRead ? '' : 'bg-primary/5'}`}><p className="break-words text-sm font-medium text-foreground">{!notification.isRead && <span className="mr-2 inline-block h-2 w-2 rounded-full bg-primary" aria-hidden="true" />}{notification.title}</p><p className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground">{notification.message}</p><p className="mt-1 text-xs text-muted-foreground">{formatDate(notification.createdAt)}</p></div>
                   return notification.link ? <Link key={notification.id} href={safeNotificationLink(notification.link, true)} onClick={() => { if (!notification.isRead && !marking) void read([notification]); setOpen(false) }} className="block focus-visible:outline-2 focus-visible:outline-ring">{content}</Link> : <div key={notification.id}>{content}</div>
                 })}

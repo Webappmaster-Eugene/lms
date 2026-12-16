@@ -24,6 +24,7 @@ const video = { id: 'v1', blockType: 'video', title: 'Видео урока', vi
 const notes = (markdown: string) => ({ id: 'n1', blockType: 'lessonNotes', markdown, source: 'topic' })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.clearAllMocks()
   window.history.replaceState(null, '', '/')
 })
@@ -60,6 +61,26 @@ describe('конспект урока', () => {
 
     expect(screen.queryByRole('link', { name: 'Читать конспект' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Конспект урока' })).toBeNull()
+  })
+
+  it('откладывает разбор схемы до приближения к экрану', async () => {
+    const observe = vi.fn()
+    let enter: () => void = () => { throw new Error('Нет наблюдателя') }
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(notify: (entries: { isIntersecting: boolean }[]) => void) {
+        enter = () => notify([{ isIntersecting: true }])
+      }
+      observe = observe
+      disconnect() {}
+    })
+    render(<ContentBlockRenderer blocks={[notes('```mermaid\nflowchart LR\n  A --> B\n```\n')]} />)
+    expand()
+    expect(observe).toHaveBeenCalled()
+    expect(screen.getByText('Рисуем схему…')).toBeInTheDocument()
+    expect(mermaidParse).not.toHaveBeenCalled()
+    await act(async () => enter())
+    expect(mermaidRender).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Рисуем схему…')).not.toBeInTheDocument()
   })
 
   it('схема mermaid становится картинкой со своим названием, без загрузки подсветки кода', async () => {

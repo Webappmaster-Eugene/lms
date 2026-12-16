@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { ANALYTICS_PERIODS, daysLabel, formatMinutes, INACTIVE_DAYS, type AnalyticsPeriod, type StudentFilter, type StudentRow, type StudentSort, type StudentsOverview } from '@/lib/learning-analytics'
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Moscow' })
@@ -75,7 +76,7 @@ export function StudentsTable({ data, query, loading, selected, onQuery, onSelec
         <label className="student-analytics__check"><input type="checkbox" checked={query.showTest} onChange={(event) => onQuery({ showTest: event.target.checked, page: 1 })} />Показать тестовых</label>
       </div>
     </div>
-    {loading && <p role="status">Загружаем учеников…</p>}
+    {loading && (data ? <p role="status">Обновляем список учеников…</p> : <Skeleton label="Загружаем учеников…" shape="table" count={5} />)}
     {data && <div className="student-analytics__table-wrap" role="region" aria-label="Таблица учеников" tabIndex={0}>
       <table className="student-analytics__table">
         <thead><tr>{columns.map((column) => <th key={column.sort} scope="col" aria-sort={query.sort === column.sort ? (query.descending ? 'descending' : 'ascending') : undefined}>

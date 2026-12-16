@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { VideoPlayer } from '@/components/lesson/VideoPlayer'
-import { ArrowLeft, Loader2, Sparkles, Trash2 } from 'lucide-react'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { ArrowLeft, Sparkles, Trash2 } from 'lucide-react'
 import { RECORDING_CATEGORIES, type InterviewRecordingDTO } from '@/lib/interviews/types'
 import { InterviewReportView, type InterviewAnalysisDTO } from './InterviewReportView'
 import { InterviewDialog } from './InterviewDialog'
@@ -87,7 +88,19 @@ export function InterviewDetail({ initial }: { initial: InterviewDetailsDTO }) {
     {canAnalyze && <section aria-labelledby="interview-analysis-title" className="space-y-5 border-t border-border pt-6">
       <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 id="interview-analysis-title" className="text-xl font-semibold">Личный разбор собеседования</h2><p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Получите разбор качества ответов, сильных сторон и пробелов относительно выбранного грейда и вакансии. Отчёт сохраняется здесь и доступен только вам.</p></div>{!pending && recording.analysisStatus !== 'completed' && <button disabled={!data.analysisAvailable} onClick={() => { setConsent(false); setError(''); setAnalysisOpen(true) }} className={`${interviewButton} bg-primary text-primary-foreground`}><Sparkles className="h-4 w-4" aria-hidden="true" />{recording.analysisStatus === 'failed' ? 'Повторить анализ' : 'Анализировать мой собес'}</button>}</div>
       {!data.analysisAvailable && <p className="text-sm text-muted-foreground">Анализ пока недоступен: администратор должен подключить сервис разбора собеседований. Запись можно смотреть без анализа.</p>}
-      {pending && <div role="status" className="flex gap-3 rounded-xl bg-muted p-4"><Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /><div><p className="font-medium">{recording.analysisStatus === 'queued' ? 'Разбор в очереди' : 'Готовим разбор'}</p><p className="mt-1 text-sm text-muted-foreground">{recording.analysisProgress || 'Это может занять несколько минут. Можно уйти со страницы и вернуться позже.'}</p></div></div>}
+      {pending && (
+        <div className="space-y-2 rounded-xl bg-muted p-4">
+          <Skeleton
+            label={recording.analysisStatus === 'queued' ? 'Разбор в очереди' : 'Готовим разбор'}
+            shape="text"
+            className="block font-medium"
+            showLabel
+          />
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {recording.analysisProgress || 'Это может занять несколько минут. Можно уйти со страницы и вернуться позже.'}
+          </p>
+        </div>
+      )}
       {recording.analysisStatus === 'failed' && <p role="alert" className="text-sm text-destructive">{recording.analysisError || 'Не удалось подготовить разбор. Попробуйте ещё раз.'}</p>}
       {data.analysis && <InterviewReportView analysis={data.analysis} recordingId={recording.id} />}
     </section>}

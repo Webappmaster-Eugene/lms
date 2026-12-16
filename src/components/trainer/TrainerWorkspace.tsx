@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -44,7 +45,7 @@ type TrainerWorkspaceProps = {
   topicHref?: string
 }
 
-const FrontendEditor = dynamic(() => import('./FrontendEditor').then((module) => module.FrontendEditor), { loading: () => <p role="status">Загружаем файлы проекта…</p> })
+const FrontendEditor = dynamic(() => import('./FrontendEditor').then((module) => module.FrontendEditor), { loading: () => <Skeleton label="Загружаем файлы проекта…" shape="code" count={8} /> })
 
 /**
  * Заглушка для локального прогона задач, которые сверяются с эталонным выводом.

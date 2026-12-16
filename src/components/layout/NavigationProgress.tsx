@@ -22,11 +22,7 @@ function internalTarget(event: MouseEvent): URL | null {
   return url
 }
 
-/**
- * Полоса загрузки при переходе между страницами. Скелетон loading.tsx есть
- * только у списков: у страниц курса, урока и задачи он заставлял Next отдавать
- * 404 со статусом 200, поэтому там обратную связь даёт эта полоса.
- */
+/** До проверки доступа и существования материала сервер ещё не может показать скелетон. */
 export function NavigationProgress() {
   const pathname = usePathname()
   const search = useSearchParams().toString()
@@ -55,7 +51,7 @@ export function NavigationProgress() {
   if (pendingFrom === null) return null
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-0.5 print:hidden" aria-hidden="true">
-      <div className="h-full bg-primary animate-[nav-progress_8s_cubic-bezier(0.1,0.7,0.3,1)_forwards]" />
+      <div className="h-full bg-primary motion-safe:animate-[nav-progress_8s_cubic-bezier(0.1,0.7,0.3,1)_forwards]" />
     </div>
   )
 }

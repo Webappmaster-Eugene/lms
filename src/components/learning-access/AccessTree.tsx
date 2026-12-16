@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AssignmentRule } from './contracts'
 import { result } from './request'
@@ -59,7 +60,7 @@ export function AccessTree({ rules, mode, knownLessons, disabled, onChange }: Pr
   const evaluator = useMemo(() => catalog ? evaluateAccess({ catalog, lessons, rules, mode }) : null, [catalog, lessons, rules, mode])
 
   if (catalogError) return <section className="access-tree" aria-label="Дерево доступа"><div role="alert" className="learning-access__error"><p>{catalogError}</p><button type="button" onClick={() => { setCatalogError(''); setAttempt(attempt + 1) }}>Загрузить снова</button></div></section>
-  if (!catalog || !evaluator) return <section className="access-tree" aria-label="Дерево доступа"><p role="status">Загружаем каталог…</p></section>
+  if (!catalog || !evaluator) return <section className="access-tree" aria-label="Дерево доступа"><Skeleton label="Загружаем каталог…" /></section>
 
   const loadedCatalog = catalog
   const access = evaluator
@@ -108,7 +109,7 @@ export function AccessTree({ rules, mode, knownLessons, disabled, onChange }: Pr
     const own = (courseLessons.get(section.course) ?? []).filter((lesson) => lesson.section === section.id)
     const failure = lessonErrors.get(section.course)
     return <Row key={key} title={section.title} state={state} disabled={disabled || !available} expanded={open} onExpand={() => { flip(key); loadLessons(section.course) }} onToggle={() => toggle(target, state)} onClose={() => apply(target, 'closed')} note={<>{!section.isPublished && <small>Черновик</small>}{specialNote('sections', section.id)}</>}>
-      {open && <ul>{courseLessons.has(section.course) ? own.map((lesson) => lessonRow(lesson, available)) : failure ? <li role="alert">{failure} <button type="button" onClick={() => loadLessons(section.course)}>Повторить</button></li> : <li role="status">Загружаем уроки…</li>}</ul>}
+      {open && <ul>{courseLessons.has(section.course) ? own.map((lesson) => lessonRow(lesson, available)) : failure ? <li role="alert">{failure} <button type="button" onClick={() => loadLessons(section.course)}>Повторить</button></li> : <li><Skeleton label="Загружаем уроки…" shape="text" count={2} /></li>}</ul>}
     </Row>
   }
 
@@ -128,7 +129,7 @@ export function AccessTree({ rules, mode, knownLessons, disabled, onChange }: Pr
         {sections.map((section) => sectionRow(section, available))}
         {loose.map((lesson) => lessonRow(lesson, available))}
         {failure && <li role="alert">{failure} <button type="button" onClick={() => loadLessons(course.id)}>Повторить</button></li>}
-        {!failure && !courseLessons.has(course.id) && <li role="status">Загружаем уроки…</li>}
+        {!failure && !courseLessons.has(course.id) && <li><Skeleton label="Загружаем уроки…" shape="text" count={2} /></li>}
         {courseLessons.has(course.id) && sections.length === 0 && loose.length === 0 && <li>В курсе пока нет уроков.</li>}
       </ul>}
     </Row>

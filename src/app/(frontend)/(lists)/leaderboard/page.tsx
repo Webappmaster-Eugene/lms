@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
-import { getPayload } from '@/lib/payload'
-import { headers } from 'next/headers'
+import { getLearningRequest } from '@/server/learning-request'
 import { Star, Trophy } from 'lucide-react'
 import { redirect } from 'next/navigation'
 
@@ -12,9 +11,7 @@ export const metadata: Metadata = {
 const LEADERBOARD_SIZE = 50
 
 export default async function LeaderboardPage() {
-  const payload = await getPayload()
-  const headersList = await headers()
-  const { user: currentUser } = await payload.auth({ headers: headersList })
+  const { payload, user: currentUser } = await getLearningRequest()
   if (!currentUser) redirect('/login')
 
   // Ничьи по баллам разводим по id: иначе порядок в таблице плавает между запросами.

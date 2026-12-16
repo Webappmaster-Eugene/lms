@@ -1,10 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { headers } from 'next/headers'
 import { CheckCircle2, Circle } from 'lucide-react'
 import type { Where } from 'payload'
 
-import { getPayload } from '@/lib/payload'
+import { getLearningRequest } from '@/server/learning-request'
 import { TaskFilters, type TaskFilterValues } from '@/components/trainer/TaskFilters'
 import { DIFFICULTY_LABELS, LANGUAGE_LABELS } from '@/lib/trainer/constants'
 import { taskLanguages } from '@/lib/trainer/spec'
@@ -53,10 +52,8 @@ export default async function AllTasksPage({ searchParams }: Props) {
     format: INTERVIEW_FORMAT_OPTIONS.some((option) => option.value === requestedFormat) ? requestedFormat : '',
   }
 
-  const payload = await getPayload()
-  const headersList = await headers()
-  const { user } = await payload.auth({ headers: headersList })
-  const scope = await getTrainerAccess(payload, user)
+  const { payload, user, req } = await getLearningRequest()
+  const scope = await getTrainerAccess(payload, user, req)
 
   const topics = await collectAllPages(
     ({ page, limit }) =>

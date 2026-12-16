@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Save } from 'lucide-react'
@@ -44,7 +45,7 @@ export function ProfileSettings() {
       <button type="button" onClick={() => { setError(''); setAttempt((value) => value + 1) }} className="mt-3 min-h-11 rounded-lg border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">Повторить загрузку</button>
     </div>
   )
-  if (!profile) return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Загружаем профиль…</p>
+  if (!profile) return <Skeleton label="Загружаем профиль…" shape="form" count={4} />
   return <ProfileForm initialProfile={profile} />
 }
 

@@ -207,7 +207,11 @@ describe('строка поиска', () => {
       render(<SearchBar />)
 
       await type(user, 're')
+      expect(screen.getByRole('status')).toHaveTextContent('Ищем материалы…')
+      const first = vi.mocked(global.fetch).mock.calls[0][1]?.signal
+      expect(first?.aborted).toBe(false)
       await type(user, 'act')
+      expect(first?.aborted).toBe(true)
       // Пять запросов на каждый поиск: роадмапы, курсы, уроки, задачи, гайды.
       await waitFor(() => expect(resolvers).toHaveLength(10))
       await act(async () => {
@@ -217,6 +221,7 @@ describe('строка поиска', () => {
         resolvers.slice(0, 5).forEach((r) => r())
       })
 
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
       expect(screen.getByRole('option', { name: /Свежий/ })).toBeInTheDocument()
       expect(screen.queryByRole('option', { name: /Старый/ })).not.toBeInTheDocument()
     })

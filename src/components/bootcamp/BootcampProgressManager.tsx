@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 
@@ -99,7 +100,7 @@ export function BootcampProgressManager({ initialStream = null }: { initialStrea
       <label className="student-analytics__check"><input type="checkbox" checked={withTest} onChange={(event) => setWithTest(event.target.checked)} />Показать тестовых</label>
       <Link className="bootcamp-progress__streams-link" href="/admin/collections/bootcamp-streams">Потоки и сроки этапов</Link>
     </div>
-    {loading && <p role="status">Загружаем учёбу потока…</p>}
+    {loading && <Skeleton label="Загружаем учёбу потока…" shape="table" count={5} />}
     {result?.error && <p role="alert">{result.error}</p>}
     {data && !data.stream && (data.streams.length === 0
       ? <p>Потоков пока нет. Создайте поток в CMS: «Буткемпы» → «Потоки буткемпа», укажите группу GitLab и сроки этапов.</p>

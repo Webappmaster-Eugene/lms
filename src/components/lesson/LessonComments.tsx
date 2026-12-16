@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { CheckCircle2, CornerDownRight, Loader2, MessageSquare, Pencil, Trash2 } from 'lucide-react'
 import { useAsyncData } from '@/hooks/use-async-data'
@@ -125,9 +126,7 @@ export function LessonComments({ lessonId, userId }: Props) {
       />
 
       {loading ? (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-        </div>
+        <Skeleton label="Загружаем вопросы к уроку…" shape="cards" count={2} />
       ) : failed ? (
         <p role="alert" className="py-6 text-center text-sm text-destructive">
           Не удалось загрузить вопросы - обновите страницу

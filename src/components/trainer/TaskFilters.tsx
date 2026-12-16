@@ -1,8 +1,9 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useOptimistic, useRef, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Loader2, Search, X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 
 import {
   COMPANY_OPTIONS,
@@ -170,10 +171,7 @@ export function TaskFilters({ values: confirmed, topics, total }: TaskFiltersPro
 
         <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
           {isPending ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-              Обновляем список…
-            </>
+            <Skeleton label="Обновляем список…" shape="line" count={1} className="block w-28" />
           ) : `Найдено задач: ${total}`}
         </span>
         <ShareButton />

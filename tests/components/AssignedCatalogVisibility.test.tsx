@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderServerPage } from '../helpers/render-server-page'
 
 const fixture = vi.hoisted(() => ({
   user: { id: 9, role: 'student', firstName: 'Ученик' },
@@ -52,7 +52,7 @@ describe('назначенная программа не раскрывает с
   })
 
   it('выдаёт один урок, минимальный путь и только назначенный раздел', async () => {
-    const html = renderToStaticMarkup(await CoursePage(params))
+    const html = await renderServerPage(await CoursePage(params))
     expect(html).toContain('Назначенный курс')
     expect(html).toContain('Назначенный урок')
     expect(html).toContain('Раздел назначенного урока')
@@ -69,7 +69,7 @@ describe('назначенная программа не раскрывает с
     fixture.findByID.mockResolvedValue({ description: { root: { type: 'root', format: '', indent: 0, version: 1, direction: null, children: [
       { type: 'paragraph', format: '', indent: 0, version: 1, direction: null, textFormat: 0, children: [{ type: 'text', text: 'Описание всего курса', format: 0, detail: 0, mode: 'normal', style: '', version: 1 }] },
     ] } } })
-    const html = renderToStaticMarkup(await CoursePage(params))
+    const html = await renderServerPage(await CoursePage(params))
     expect(fixture.findByID).toHaveBeenCalledOnce()
     expect(html).toContain('Описание всего курса')
   })
@@ -92,7 +92,7 @@ describe('назначенная программа не раскрывает с
 
   it('в режиме общего каталога сохраняет закрытую программу для обсуждения с ментором', async () => {
     fixture.visibility = 'catalog'
-    const html = renderToStaticMarkup(await CoursePage(params))
+    const html = await renderServerPage(await CoursePage(params))
     expect(html).toContain('Секретный урок')
     expect(html).toContain('Секретный раздел')
     expect(fixture.findByID).toHaveBeenCalledOnce()

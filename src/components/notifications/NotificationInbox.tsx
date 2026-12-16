@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Bell, Check, ChevronLeft, ChevronRight, RefreshCw, Settings } from 'lucide-react'
@@ -85,7 +86,7 @@ export function NotificationInbox({ userId }: { userId: number }) {
       <Link href="/settings/notifications" className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm text-primary hover:underline"><Settings aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words">Настройки уведомлений</span></Link>
       {loadError && <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive"><p>{loadError}</p><button type="button" onClick={reload} className="mt-2 min-h-11 font-medium text-primary underline">Повторить загрузку</button></div>}
       {mutationError && <p role="alert" className="text-sm text-destructive">{mutationError}</p>}
-      {(loading || awaitingPage && !loadError) && <p role="status" className="py-8 text-center text-muted-foreground">Загружаем уведомления…</p>}
+      {(loading || awaitingPage && !loadError) && <Skeleton label="Загружаем уведомления…" shape="cards" />}
       {!loading && !awaitingPage && data.result.docs.length === 0 && !loadError && <div className="space-y-3 rounded-xl border border-border bg-card p-8 text-center"><Bell aria-hidden="true" className="mx-auto h-8 w-8 text-muted-foreground" /><p className="font-medium">{query.unreadOnly ? 'Все уведомления прочитаны' : 'Уведомлений пока нет'}</p><p className="text-sm text-muted-foreground">Здесь появятся ответы ментора, новые достижения и напоминания об обучении.</p></div>}
       {!awaitingPage && data.result.docs.length > 0 && <>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

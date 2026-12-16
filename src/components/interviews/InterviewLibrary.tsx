@@ -1,8 +1,9 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { Film, Loader2, Search, Upload } from 'lucide-react'
+import { Film, Search, Upload } from 'lucide-react'
 import { RECORDING_CATEGORIES, type InterviewListDTO, type RecordingCategory } from '@/lib/interviews/types'
 import { InterviewUpload } from './InterviewUpload'
 import { interviewButton, interviewInput, interviewResponse } from './api'
@@ -61,7 +62,7 @@ export function InterviewLibrary({ initial, initialFilters }: { initial: Intervi
     {filters.category === 'personal' && <p className="text-sm text-muted-foreground">Здесь только ваши записи. Другие ученики их не видят. Для готовой записи можно получить разбор ответов, уровня и соответствия вакансии.</p>}
     {error && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 p-4 text-sm text-destructive"><p>{error}</p><button className={`${interviewButton} border border-border text-foreground`} onClick={() => setRevision((value) => value + 1)}>Повторить</button></div>}
     {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
-    {loading ? <div role="status" className="flex items-center gap-3 py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />Загружаем записи…</div> : !error && <section aria-label="Записи собеседований">
+    {loading ? <Skeleton label="Загружаем записи…" shape="cards" /> : !error && <section aria-label="Записи собеседований">
       <div className="mb-3 text-sm text-muted-foreground">Записей: {data.totalDocs}</div>
       {data.recordings.length === 0 ? <div className="rounded-xl border border-dashed border-border px-5 py-12"><Film aria-hidden="true" className="mb-4 h-8 w-8 text-muted-foreground" /><h2 className="text-lg font-semibold">Пока нет записей</h2><p className="mt-2 max-w-lg text-sm text-muted-foreground">{filters.search ? 'Измените поисковый запрос или выберите другое направление.' : filters.category === 'personal' ? 'Загрузите своё собеседование, чтобы пересмотреть ответы и получить разбор.' : 'Записи появятся здесь после добавления в библиотеку.'}</p></div> : <div className="divide-y divide-border border-y border-border">{data.recordings.map((recording) => <Link key={recording.id} href={`/interviews/${recording.id}`} className="group flex min-h-24 items-center gap-4 py-4 focus-visible:outline-2 focus-visible:outline-ring sm:gap-5">
         <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-20 sm:w-32"><Film className="h-6 w-6" aria-hidden="true" /></div>

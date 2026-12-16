@@ -254,7 +254,9 @@ describe('карта роадмапа: состав', () => {
     page.innerHTML = renderToString(<RoadmapExplorer nodes={graph} edges={[]} looseCourses={[]} nextStepNodeId={null} />)
 
     expect(page.querySelector('.sm\\:hidden')).toHaveTextContent('React')
-    expect(page.querySelector('.animate-pulse')).toHaveClass('hidden', 'sm:block')
+    const placeholder = page.querySelector('[role="status"]')
+    expect(placeholder).toHaveClass('hidden', 'sm:grid')
+    expect(placeholder).toHaveTextContent('Загружаем карту…')
     expect(page.querySelector('[role="tablist"]')).toBeNull()
     expect(page.querySelector('.react-flow')).toBeNull()
   })

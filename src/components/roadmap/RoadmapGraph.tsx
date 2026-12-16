@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTheme } from 'next-themes'
 import {
@@ -279,7 +280,7 @@ function RoadmapCanvas({ nodes, edges, nextStepNodeId = null, managementRoadmapI
       </ReactFlow>
       {selected && <RoadmapNodePanel data={selected.data} onClose={() => closePanel()} managementRoadmapId={managementRoadmapId} nodeId={selected.data.managementNodeId} />}
       </div>
-      {!model.ready && <p role="status" className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">Готовим карту…</p>}
+      {!model.ready && <Skeleton label="Готовим карту…" shape="diagram" count={5} className="pointer-events-none absolute inset-0 grid content-center" />}
 
     </div>
   )

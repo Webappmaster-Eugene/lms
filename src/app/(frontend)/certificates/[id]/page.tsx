@@ -1,12 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 
 import { BrandMark } from '@/components/brand/BrandMark'
 import { CertificateActions } from '@/components/certificate/CertificateActions'
-import { getPayload } from '@/lib/payload'
+import { getLearningRequest } from '@/server/learning-request'
 import { formatDate } from '@/lib/utils'
 
 type Props = { params: Promise<{ id: string }> }
@@ -17,8 +16,7 @@ export const metadata: Metadata = {
 
 export default async function CertificatePage({ params }: Props) {
   const { id } = await params
-  const payload = await getPayload()
-  const { user } = await payload.auth({ headers: await headers() })
+  const { payload, user } = await getLearningRequest()
   if (!user) redirect('/login')
 
   // Local API обходит доступы коллекции — владельца проверяем условием выборки.

@@ -1,7 +1,8 @@
+import { cache, Suspense } from 'react'
+import { PageSkeleton } from '@/components/ui/PageSkeleton'
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { getPayload } from '@/lib/payload'
-import { headers } from 'next/headers'
+import { getLearningRequest } from '@/server/learning-request'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowRight, CheckCircle2, Circle } from 'lucide-react'
 import { TrainerCatalogLink } from '@/components/trainer/TrainerCatalogLink'
@@ -14,34 +15,34 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { topicSlug } = await params
-  const payload = await getPayload()
-  const { user } = await payload.auth({ headers: await headers() })
-  const scope = await getTrainerAccess(payload, user)
-  const topics = await payload.find({
-    collection: 'trainer-topics',
-    where: { slug: { equals: topicSlug }, ...(scope.admin ? {} : { id: { in: scope.browseTopicIds.length ? scope.browseTopicIds : [-1] } }) },
-    limit: 1,
-  })
-  const topic = topics.docs[0]
+  const { topic } = await loadTopic(topicSlug)
   return { title: topic?.title ?? 'Тема' }
 }
 
-export default async function TopicTasksPage({ params }: Props) {
-  const { topicSlug } = await params
-  const payload = await getPayload()
-  const headersList = await headers()
-  const { user } = await payload.auth({ headers: headersList })
-  const scope = await getTrainerAccess(payload, user)
-
+const loadTopic = cache(async (topicSlug: string) => {
+  const { payload, user, req } = await getLearningRequest()
+  const scope = await getTrainerAccess(payload, user, req)
   const topics = await payload.find({
     collection: 'trainer-topics',
+    depth: 0,
     where: { slug: { equals: topicSlug }, isPublished: { equals: true }, ...(scope.admin ? {} : { id: { in: scope.browseTopicIds.length ? scope.browseTopicIds : [-1] } }) },
     limit: 1,
   })
 
-  const topic = topics.docs[0]
-  if (!topic) notFound()
+  return { payload, user, scope, topic: topics.docs[0], topicSlug }
+})
 
+export default async function TopicTasksPage({ params }: Props) {
+  const data = await loadTopic((await params).topicSlug)
+  if (!data.topic) notFound()
+  return (
+    <Suspense key={data.topic.id} fallback={<PageSkeleton label="Загружаем задачи темы…" />}>
+      <TopicTasks {...data} />
+    </Suspense>
+  )
+}
+
+async function TopicTasks({ topic, scope, user, payload, topicSlug }: Awaited<ReturnType<typeof loadTopic>>) {
   const tasks = await collectAllPages(
     ({ page, limit }) =>
       payload.find({

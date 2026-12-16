@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { AnalyticsTarget, StudentAnalyticsSnapshot, StudentEventDTO, StudentEventType, StudentSessionDTO } from '@/lib/student-analytics'
@@ -115,7 +116,7 @@ export function StudentAnalyticsManager({ initialUserId = null, initialFilter = 
     {studentsError && <p role="alert">{studentsError}</p>}
     <StudentsTable data={students?.data ?? null} query={query} loading={searchLoading && !studentsError} selected={userId} onQuery={(next) => setQuery((value) => ({ ...value, ...next }))} onSelect={selectStudent} />
     <div className="student-analytics__layout">
-      <div className="student-analytics__report" id="student-analytics-report" aria-busy={loading}>{!userId && <p>Выберите ученика в таблице, чтобы увидеть доступ, обучение, устройства и историю.</p>}{loading && <p role="status">{data ? 'Обновляем сведения о пользователе…' : 'Загружаем активность пользователя…'}</p>}{error && <div className="student-analytics__error" role="alert"><p>{error}</p><button type="button" onClick={() => setReload(reload + 1)}>Повторить загрузку</button></div>}
+      <div className="student-analytics__report" id="student-analytics-report" aria-busy={loading}>{!userId && <p>Выберите ученика в таблице, чтобы увидеть доступ, обучение, устройства и историю.</p>}{loading && (data ? <p role="status">Обновляем сведения о пользователе…</p> : <Skeleton label="Загружаем активность пользователя…" shape="cards" />)}{error && <div className="student-analytics__error" role="alert"><p>{error}</p><button type="button" onClick={() => setReload(reload + 1)}>Повторить загрузку</button></div>}
         {data && <><div className="student-analytics__student-heading"><div><h2>{data.student.title}</h2><p>{data.student.email}</p>{data.student.role === 'admin' && <small>Администратор</small>}<small>Данные загружены: {dateTime(report?.loadedAt ?? null)}</small></div><div className="student-analytics__actions">{data.student.role !== 'admin' && <Link href={`/admin/learning-access?user=${data.student.id}`}>Назначить обучение</Link>}<Link href={`/admin/collections/users/${data.student.id}`}>Карточка пользователя</Link><button type="button" disabled={loading} onClick={() => setReload(reload + 1)}>Обновить</button></div></div>
           <dl className="student-analytics__summary"><div><dt>Уроков пройдено</dt><dd>{data.totals.completedLessons}</dd></div><div><dt>Задач проверено</dt><dd>{data.totals.verifiedTrainerTasks}</dd></div><div><dt>Баллы</dt><dd>{data.totals.points}</dd></div><div><dt>Достижения</dt><dd>{data.totals.achievements}</dd></div><div><dt>Сертификаты</dt><dd>{data.totals.certificates}</dd></div></dl>
           {data.learning && <StudentEngagement key={data.student.id} user={data.student.id} />}

@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Terminal, XCircle } from 'lucide-react'
 import { useState } from 'react'
 
@@ -149,9 +150,8 @@ export function TestResultsPanel({
 
   if (isRunning) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
-        Выполняется…
+      <div className="rounded-xl border border-border bg-card p-4">
+        <Skeleton label="Выполняется…" shape="table" />
       </div>
     )
   }

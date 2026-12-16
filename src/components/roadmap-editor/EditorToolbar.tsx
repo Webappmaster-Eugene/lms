@@ -119,7 +119,7 @@ export function EditorToolbar({
       {/* Title */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 0%', minWidth: 0 }}>
         <h1 style={{ fontSize: 14, fontWeight: 600, color: '#e0e0e0', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {roadmapInfo?.title ?? 'Загрузка...'}
+          {roadmapInfo?.title ?? 'Роадмап'}
         </h1>
         {isDirty && (
           <span

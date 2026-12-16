@@ -1,7 +1,8 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useEffect, useId, useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { useNearViewport } from '@/hooks/use-near-viewport'
 
 import { BRAND_COLORS } from '@/lib/brand-mark'
 
@@ -121,12 +122,14 @@ function mermaidTitle(code: string): string {
  * со схемами. Если схема не разбирается, ученик видит её текст, а не пустое место.
  */
 export function MermaidDiagram({ code }: { code: string }) {
+  const [frame, near] = useNearViewport<HTMLDivElement>()
   const id = `mermaid-${useId().replace(/[^\w-]/g, '')}`
   // Результат помнит, для какого текста он получен: новая схема сразу показывается как загружающаяся.
   const [result, setResult] = useState<{ code: string; src: string | null } | null>(null)
   const state = result?.code === code ? result : null
 
   useEffect(() => {
+    if (!near) return
     let cancelled = false
     renderMermaid(id, code).then(
       (svg) => { if (!cancelled) setResult({ code, src: svgDataUri(sizedSvg(svg)) }) },
@@ -136,7 +139,7 @@ export function MermaidDiagram({ code }: { code: string }) {
       },
     )
     return () => { cancelled = true }
-  }, [id, code])
+  }, [id, code, near])
 
   if (state?.src) return <MarkdownImage src={state.src} alt={mermaidTitle(code)} />
   if (state) {
@@ -150,9 +153,8 @@ export function MermaidDiagram({ code }: { code: string }) {
     )
   }
   return (
-    <div role="status" className="not-prose my-6 flex min-h-32 items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm text-muted-foreground">
-      <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
-      Рисуем схему…
+    <div ref={frame} className="not-prose my-6 rounded-xl border border-border bg-card py-4">
+      <Skeleton label="Рисуем схему…" shape="diagram" />
     </div>
   )
 }

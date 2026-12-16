@@ -1,8 +1,8 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useCallback, useEffect } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
-import { Loader2 } from 'lucide-react'
 
 import { useRoadmapEditor } from './use-roadmap-editor'
 import { RoadmapEditorCanvas } from './RoadmapEditorCanvas'
@@ -58,11 +58,8 @@ function RoadmapEditorInner({ roadmapId }: { roadmapId: number }) {
 
   if (editor.isLoading) {
     return (
-      <div style={{ display: 'flex', flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, color: '#888' }}>
-          <Loader2 style={{ width: 20, height: 20, animation: 'spin 1s linear infinite' }} />
-          <span style={{ fontSize: 14 }}>Загрузка роадмапа...</span>
-        </div>
+      <div style={{ display: 'flex', flex: 1, flexDirection: 'column', justifyContent: 'center' }}>
+        <Skeleton label="Загрузка роадмапа…" shape="diagram" count={5} />
       </div>
     )
   }

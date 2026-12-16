@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTheme } from 'next-themes'
 import Editor, { loader, type BeforeMount, type Monaco, type OnMount } from '@monaco-editor/react'
@@ -295,11 +296,7 @@ export function MonacoCodeEditor({
         onChange={handleChange}
         beforeMount={handleBeforeMount}
         onMount={handleMount}
-        loading={
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-            Загрузка редактора…
-          </div>
-        }
+        loading={<Skeleton label="Загрузка редактора…" shape="code" count={7} />}
         options={options}
       />
       {reactTypesError && <p role="status" className="absolute bottom-2 right-2 z-10 max-w-xs rounded border border-border bg-background px-2 py-1 text-xs text-muted-foreground">{reactTypesError}</p>}

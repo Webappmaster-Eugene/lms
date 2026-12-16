@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
-import { getPayload } from '@/lib/payload'
+import { getLearningRequest } from '@/server/learning-request'
 import { getProfileDTO } from '@/server/profile/read'
-import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { BookOpen, Pencil, Star, Target, Trophy } from 'lucide-react'
@@ -17,9 +16,7 @@ export const metadata: Metadata = {
 }
 
 export default async function ProfilePage() {
-  const payload = await getPayload()
-  const headersList = await headers()
-  const { user } = await payload.auth({ headers: headersList })
+  const { payload, user } = await getLearningRequest()
 
   if (!user) redirect('/login')
 
@@ -33,12 +30,16 @@ export default async function ProfilePage() {
     payload.find({
       collection: 'user-achievements',
       where: { user: { equals: user.id } },
-      depth: 2,
+      depth: 1,
+      select: { achievement: true, unlockedAt: true },
+      populate: { achievements: { title: true, description: true, pointsReward: true } },
       sort: '-unlockedAt',
       limit: 20,
     }),
     payload.find({
       collection: 'points-transactions',
+      depth: 0,
+      select: { description: true, reason: true, amount: true, createdAt: true },
       where: { user: { equals: user.id } },
       sort: '-createdAt',
       limit: 10,
@@ -67,10 +68,9 @@ export default async function ProfilePage() {
         }),
       { label: `достижения пользователя ${user.id}` },
     ),
-    payload.find({
+    payload.count({
       collection: 'user-trainer-progress',
       where: { user: { equals: user.id }, isCompleted: { equals: true }, verifiedBy: { equals: 'server' } },
-      limit: 0,
     }),
     // Сертификаты подтверждаются полной программой курса, а не ручным бонусом.
     collectAllPages(

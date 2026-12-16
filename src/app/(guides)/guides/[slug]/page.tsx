@@ -77,17 +77,20 @@ export default async function GuidePage({ params }: Props) {
   // Гость открывает здесь только публичные гайды — метка ему ничего не сообщает.
   const showPublic = !!user && guide.isPublic === true
   // Закладка и отзыв на черновик не показываются — их не дают создать.
-  const [bookmarkId, read] = guide.isPublished && user
-    ? await Promise.all([
-      findBookmarkId(payload, user.id, { guide: guide.id }),
-      isAdmin ? null : payload.find({ collection: 'guide-reads', where: { and: [{ user: { equals: user.id } }, { guide: { equals: guide.id } }] }, select: { helpful: true, comment: true }, limit: 1, depth: 0, overrideAccess: false, req }).then((result) => result.docs[0] ?? null),
-    ])
-    : [null, null]
-  const readState: GuideReadState | null = read ? { id: read.id, helpful: read.helpful ?? null, comment: read.comment ?? null } : null
   const categoryId = learningRelationId(guide.category)
-  const category = categoryId != null
-    ? (await payload.findByID({ collection: 'guide-categories', id: categoryId, depth: 0, overrideAccess: true, req }).catch(() => null))?.title ?? null
-    : null
+  const [bookmarkId, read, category] = await Promise.all([
+    guide.isPublished && user ? findBookmarkId(payload, user.id, { guide: guide.id }) : null,
+    guide.isPublished && user && !isAdmin
+      ? payload.find({ collection: 'guide-reads', where: { and: [{ user: { equals: user.id } }, { guide: { equals: guide.id } }] }, select: { helpful: true, comment: true }, limit: 1, depth: 0, overrideAccess: false, req }).then((result) => result.docs[0] ?? null)
+      : null,
+    categoryId != null
+      ? payload.findByID({ collection: 'guide-categories', id: categoryId, depth: 0, overrideAccess: true, req }).then(item => item?.title ?? null).catch((error: unknown) => {
+        console.warn('Не удалось загрузить категорию гайда', error)
+        return null
+      })
+      : null,
+  ])
+  const readState: GuideReadState | null = read ? { id: read.id, helpful: read.helpful ?? null, comment: read.comment ?? null } : null
 
   return (
     <div className="mx-auto max-w-3xl min-[1400px]:grid min-[1400px]:max-w-[calc(48rem+15rem+2.5rem)] min-[1400px]:grid-cols-[minmax(0,48rem)_15rem] min-[1400px]:gap-10">
