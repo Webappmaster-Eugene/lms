@@ -4,6 +4,30 @@ import { LANDING_URL, LANDING_USE } from '../fixtures/env'
 
 test.use(LANDING_USE)
 
+for (const width of [390, 1440]) {
+  test(`обе программы доступны из инструкции и друг у друга при ширине ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const chooser = page.getByRole('navigation', { name: 'Выбор буткемпа' })
+    const node = '/bootcamp/nodejs/'
+    const react = '/bootcamp/react-next/'
+    await page.goto('/')
+    for (const path of [node, react]) {
+      await expect(chooser.locator(`a[href="${path}"]`)).toBeVisible()
+    }
+    await chooser.getByText('Буткемпы').click()
+    await expect(page).toHaveURL(new URL('/bootcamp/', LANDING_URL).href)
+    for (const path of [node, react]) {
+      await expect(page.locator(`main a[href="${path}program/"]`)).toBeVisible()
+    }
+    await page.getByRole('link', { name: 'Буткемп Node.js', exact: true }).click()
+    await expect(chooser.locator('[aria-current="page"]')).toHaveAttribute('href', node)
+    await chooser.getByText('React + Next.js').click()
+    await expect(chooser.locator('[aria-current="page"]')).toHaveAttribute('href', react)
+    await expect(chooser.locator(`a[href="${node}"]`)).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  })
+}
+
 test('инструкция ссылается на платформу и сайт автора, сохраняя учебное содержание', async ({ page }) => {
   await page.goto('/')
   const external = await page.locator('a[href^="https:"]').evaluateAll(links => links.map(link => new URL((link as HTMLAnchorElement).href).origin))

@@ -7,16 +7,18 @@ interface Props {
   title?: string
   description?: string
   noindex?: boolean
+  list?: { name: string; url: string; position: number; '@type': string }[]
 }
 
 const {
   title = 'Как пользоваться MentorCareer - инструкция для учеников',
   description = 'Пошаговая инструкция MentorCareer для учеников: вход, роадмапы, курсы, уроки, заметки и тренажёр кода. Скриншоты показывают, куда нажимать.',
   noindex = false,
+  list,
 } = Astro.props
 const canonicalUrl = new URL(Astro.url.pathname, SITE_URL).href
 const ogImage = new URL('/og.png', SITE_URL).href
-const ogImageAlt = 'Инструкция MentorCareer: как пользоваться платформой обучения'
+const ogImageAlt = list ? 'MentorCareer' : 'Инструкция MentorCareer: как пользоваться платформой обучения'
 // Дата сборки: страница статическая и меняется только выкатом, как и lastmod в sitemap.xml.
 const dateModified = new Date().toISOString()
 const jsonLd = {
@@ -26,7 +28,7 @@ const jsonLd = {
     { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: 'MentorCareer - инструкция', url: SITE_URL, inLanguage: 'ru', publisher: { '@id': ORGANIZATION_ID } },
     { '@type': 'ImageObject', '@id': `${SITE_URL}/#primaryimage`, url: ogImage, width: 1200, height: 630, caption: ogImageAlt },
     { '@type': 'WebPage', '@id': `${canonicalUrl}#webpage`, name: title, description, url: canonicalUrl, inLanguage: 'ru', dateModified, isPartOf: { '@id': `${SITE_URL}/#website` }, publisher: { '@id': ORGANIZATION_ID }, primaryImageOfPage: { '@id': `${SITE_URL}/#primaryimage` } },
-    { '@type': 'FAQPage', '@id': `${SITE_URL}/#faq`, mainEntity: FAQ.map(({ question, answer }) => ({ '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer } })) },
+    list ? { '@type': 'ItemList', itemListElement: list } : { '@type': 'FAQPage', '@id': `${SITE_URL}/#faq`, mainEntity: FAQ.map(({ question, answer }) => ({ '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer } })) },
   ],
 }
 ---

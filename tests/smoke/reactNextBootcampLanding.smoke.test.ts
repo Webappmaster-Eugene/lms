@@ -3,12 +3,20 @@ import { describe, expect, it } from 'vitest'
 
 import { BOOTCAMP_PATH, CONSENT_VERSION, FACTS, FAQ, GROUP_LIMIT, NAVIGATION, OFFER_VERSION, PRICE, PROGRAM_KEY, PROGRAM_WEEKS, PROGRAM_CALENDAR, SAMPLE_PATH, SUMMARY, WEEKS } from '../../landing/src/data/react-next-bootcamp'
 import { CONSENT_VERSION as CURRENT_CONSENT } from '../../landing/src/data/bootcamp'
+import { BOOTCAMPS } from '../../landing/src/data/bootcamp-list'
 import { REACT_NEXT_BOOTCAMP } from '@/lib/react-next-bootcamp-setup'
 
 const read = (path: string) => readFileSync(new URL(`../../landing/${path}`, import.meta.url), 'utf8')
 const page = read('src/pages/bootcamp/react-next.astro')
 
 describe('React + Next.js: опубликованные условия и вход в общую платформу', () => {
+  it('показывает обе программы и актуальные условия React в сравнении', () => {
+    expect(BOOTCAMPS.map(course => course.path)).toEqual(['/bootcamp/nodejs/', BOOTCAMP_PATH])
+    expect(BOOTCAMPS.find(course => course.path === BOOTCAMP_PATH)).toMatchObject({
+      program: NAVIGATION.programPath, weeks: WEEKS, price: PRICE.text, group: GROUP_LIMIT,
+    })
+  })
+
   it('сохраняет выбранные цену, размер группы и последовательность недель', () => {
     expect(PROGRAM_KEY).toBe('react-next')
     expect(PRICE.value).toBe(20_000)
@@ -35,6 +43,7 @@ describe('React + Next.js: опубликованные условия и вхо
   })
 
   it('условия, которые увидит кандидат, совпадают с настройкой оплаты программы', () => {
+    expect(read('src/pages/bootcamp/react-next/payment.astro')).toContain('Подготовка входит в первую из {WEEKS} недель')
     expect(PROGRAM_KEY).toBe(REACT_NEXT_BOOTCAMP.key)
     expect(PRICE.value * 100).toBe(REACT_NEXT_BOOTCAMP.priceKopecks)
     expect(OFFER_VERSION).toBe(REACT_NEXT_BOOTCAMP.offerVersion)

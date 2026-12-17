@@ -149,6 +149,7 @@ test('sitemap.xml — валидный XML со страницами ленди�
   expect(parsed.error).toBe(false)
   expect(parsed.locs).toEqual([
     '/',
+    '/bootcamp/',
     '/bootcamp/nodejs/',
     '/bootcamp/nodejs/program/',
     '/bootcamp/nodejs/format/',

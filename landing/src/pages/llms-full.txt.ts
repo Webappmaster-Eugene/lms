@@ -6,6 +6,7 @@ import {
   SAMPLE_MANUAL, SUMMARY, WEEK_RHYTHM,
 } from '../data/bootcamp'
 import { COMPETENCIES, PROGRAM_WEEKS_DETAILED, QUESTIONS_TEXT, WEEK_STACK, weekAnchor, weekDates, weekWorkText } from '../data/bootcamp-program'
+import { REACT_BRIEF } from '../data/bootcamp-list'
 import { programWeeksLabel } from '../data/courses-feed'
 
 /**
@@ -23,7 +24,11 @@ const week = (item: (typeof PROGRAM_WEEKS_DETAILED)[number]) => [
   ...(item.questions.length ? ['', 'Вопросы собеседования:', ...item.questions.map((line, index) => `${index + 1}. ${line}`)] : []),
 ].join('\n')
 
-const text = `# Буткемп Node.js от MentorCareer
+const text = `# Буткемпы MentorCareer
+
+${REACT_BRIEF}
+
+## Буткемп Node.js
 
 > ${SUMMARY}
 

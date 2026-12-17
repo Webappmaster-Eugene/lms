@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro'
+import BootcampLinks from '../components/BootcampLinks.astro'
 import GuideScreen from '../components/GuideScreen.astro'
 import BrandMark from '../components/BrandMark.astro'
 import BrandWordmark from '../components/BrandWordmark.astro'
@@ -11,8 +12,9 @@ import { BOOTCAMP_PATH, PAYMENT_PATH, PRIVACY_PATH } from '../data/bootcamp'
 <Layout>
   <header class="site-header">
     <a class="brand" href="#top"><BrandMark class="brand-mark" size={36} /><BrandWordmark class="brand-word" /><span class="brand-detail">Гид по платформе</span></a>
-    <nav class="header-links" aria-label="Внешние сайты"><a class="author-link" href={BOOTCAMP_PATH}>Буткемп Node.js</a><a class="author-link" href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">nadtocheev.ru</a><a class="platform-link" href={LMS_URL} aria-label="Открыть платформу"><span class="platform-text">Открыть платформу</span><span class="platform-text-small" aria-hidden="true">В платформу</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" /></svg></a></nav>
+    <nav class="header-links" aria-label="Внешние сайты"><a class="author-link" href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">nadtocheev.ru</a><a class="platform-link" href={LMS_URL} aria-label="Открыть платформу"><span class="platform-text">Открыть платформу</span><span class="platform-text-small" aria-hidden="true">В платформу</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" /></svg></a></nav>
   </header>
+  <BootcampLinks />
   <div class="guide-layout" id="top">
     <aside class="contents">
       <details open>

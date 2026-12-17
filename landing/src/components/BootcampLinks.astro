@@ -1,0 +1,35 @@
+---
+import { BOOTCAMPS } from '../data/bootcamp-list'
+---
+<nav class="bootcamp-links" aria-label="Выбор буткемпа">
+  <a href="/bootcamp/">Буткемпы</a>
+  {BOOTCAMPS.map(({ name, path }) => (
+    <a href={path} aria-current={Astro.url.pathname === path ? 'page' : undefined}>{name}</a>
+  ))}
+</nav>
+<style>
+  .bootcamp-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0 20px;
+    flex-wrap: wrap;
+    background: var(--pale);
+    font-size: 14px;
+    padding: 0 12px;
+  }
+  .bootcamp-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .bootcamp-links a[aria-current] { color: var(--ink); text-decoration: none; }
+  .bootcamp-links a:hover { color: var(--accent-hover); }
+  @media (max-width: 380px) {
+    .bootcamp-links { gap: 0 12px; font-size: 13px; }
+  }
+</style>

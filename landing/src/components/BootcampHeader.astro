@@ -1,6 +1,7 @@
 ---
 import { BOOTCAMP_PATH, FORMAT_PATH, PROGRAM_PATH } from '../data/bootcamp'
 import type { BootcampNavigation } from '../data/bootcamp-navigation'
+import BootcampLinks from './BootcampLinks.astro'
 import BrandMark from './BrandMark.astro'
 import BrandWordmark from './BrandWordmark.astro'
 
@@ -20,3 +21,4 @@ const formatPath = navigation?.formatPath ?? FORMAT_PATH
   <nav class="bc-header-nav" aria-label="Страницы буткемпа"><a href={programPath}>Программа</a><a href={formatPath}>Как проходит</a></nav>
   <a class="bc-header-cta" href={cta}>Оставить заявку</a>
 </header>
+{Astro.url.pathname === path && <BootcampLinks />}

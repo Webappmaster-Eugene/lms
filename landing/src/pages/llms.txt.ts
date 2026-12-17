@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro'
 
 import { LMS_URL, MENTOR_SITE_URL, SITE_URL, AUTHOR_URL } from '../config'
 import { BOOTCAMP_PATH, CONSENT_PATH, FORMAT_PATH, PROGRAM_PATH, SUMMARY, ENTRY_REVIEW_DAYS, ENTRY_TASK_DAYS, ENTRY_TASK_MINUTES, LAST_CLASS, OFFER_PATH, PAYMENT_PATH, PREP_START, PRICE, PRIVACY_PATH, PROGRAM, QUALITY_PATH, REVIEW_DAYS, SAMPLE_MANUAL, START } from '../data/bootcamp'
+import { REACT_BRIEF } from '../data/bootcamp-list'
 import { programWeeksLabel } from '../data/courses-feed'
 
 /** Для ИИ-поиска: собирается из тех же данных, что и страницы, поэтому факты не расходятся с сайтом. */
@@ -9,7 +10,7 @@ const url = (path: string) => new URL(path, SITE_URL).href
 
 const text = `# MentorCareer
 
-> Учебная платформа MentorCareer: инструкция для учеников и буткемп по backend на Node.js.
+> Учебная платформа MentorCareer: инструкция для учеников и буткемпы по Node.js и React + Next.js.
 
 ## Инструкция по платформе
 
@@ -17,6 +18,8 @@ const text = `# MentorCareer
 - [Платформа обучения](${LMS_URL}/): вход в личный кабинет.
 
 Аккаунт создаёт администратор. Просмотр видео не завершает урок автоматически: используется «Отметить пройденным». В тренажёре «Запустить» проверяет публичные тесты в браузере, «Отправить» проверяет решение на сервере и обновляет прогресс при успехе.
+
+${REACT_BRIEF}
 
 ## Буткемп Node.js
 
