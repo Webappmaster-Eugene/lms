@@ -5,9 +5,8 @@ import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { doctor, repo, workspace, run, memoryContextLimit } from "./harness.mjs";
 
-// Claude keeps these denied even in bypass mode. Codex runs with
-// approval_policy = never, so this list is the matching guardrail; it is not a
-// shell security boundary. Used when no Claude settings exist on the machine.
+// Project defaults are independent of Claude settings. Identify the source of
+// each denial so changing an unrelated configuration is never suggested.
 const fallbackDeny = ["sudo *", "git reset --hard*", "git clean*", "dd *", "mkfs*", "newfs*", "shred *",
   "diskutil erase*", "diskutil apfs delete*", "diskutil partitionDisk*", "diskutil reformat*", "chmod -R 777 *"];
 
@@ -16,8 +15,8 @@ export function claudeSettingsFiles(home = homedir()) {
     .flatMap(root => [join(root, ".claude/settings.json"), join(root, ".claude/settings.local.json")])];
 }
 
-export function claudeDenyPatterns(files = claudeSettingsFiles()) {
-  const patterns = new Set(fallbackDeny);
+function denySources(files) {
+  const sources = new Map(fallbackDeny.map(pattern => [pattern, "LMS"]));
   for (const file of files) {
     if (!existsSync(file)) continue;
     let settings;
@@ -25,10 +24,23 @@ export function claudeDenyPatterns(files = claudeSettingsFiles()) {
     catch { process.stderr.write(`LMS hook: cannot parse ${file}; its deny rules are not applied\n`); continue; }
     for (const rule of settings.permissions?.deny ?? []) {
       const match = /^Bash\((.+)\)$/.exec(rule);
-      if (match) patterns.add(match[1].replace(/:\*$/, "*"));
+      if (match) sources.set(match[1].replace(/:\*$/, "*"), "Claude");
     }
   }
-  return [...patterns];
+  return sources;
+}
+
+export function claudeDenyPatterns(files = claudeSettingsFiles()) {
+  return [...denySources(files).keys()];
+}
+
+export function denialReason(command, files = claudeSettingsFiles()) {
+  const sources = denySources(files);
+  const pattern = deniedCommand(command, [...sources.keys()]);
+  if (!pattern) return null;
+  const source = sources.get(pattern) === "Claude" ? "настройками Claude" : "локальным правилом LMS (scripts/codex/hooks.mjs)";
+  const hint = pattern.startsWith("sudo") ? " Для снимков CI используйте локальный pnpm test:visual без доступа к файлам раннера." : "";
+  return `Команда запрещена ${source}: Bash(${pattern}).${hint}`;
 }
 
 const shells = /^(?:\S*\/)?(?:ba|z|da|k)?sh\s+(?:-\w+\s+)*-\w*c\w*\s+(.+)$/s;
@@ -101,9 +113,9 @@ export function handleEvent(event) {
   }
   if (event.hook_event_name === "PreToolUse") {
     const command = commandOf(event.tool_input);
-    const pattern = command && deniedCommand(command);
-    if (!pattern) return {};
-    return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: `Запрещено правилом Claude «Bash(${pattern})». Нужна явная просьба пользователя выполнить это вручную.` } };
+    const reason = command && denialReason(command);
+    if (!reason) return {};
+    return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
   }
   if (event.hook_event_name === "Stop") {
     // Never create an endless continuation loop on a pre-existing failure.

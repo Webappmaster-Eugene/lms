@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { spawnSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { serverCommand } from "./mcp.mjs";
-import { handleEvent, deniedCommand, claudeDenyPatterns, claudeMemoryDir, claudeMemory, contextExcerpt } from "./hooks.mjs";
+import { handleEvent, denialReason, deniedCommand, claudeDenyPatterns, claudeMemoryDir, claudeMemory, contextExcerpt } from "./hooks.mjs";
 import { hooksToTrust } from "./trust.mjs";
 import { configText, verificationPlan, configuredServers, repo } from "./harness.mjs";
 import { mcpInventory, validateNativeReport } from "./native-report.mjs";
@@ -135,6 +135,11 @@ test("Claude deny rules are read from settings files, with a fallback when none 
     assert.ok(patterns.includes("terraform destroy*"));
     assert.ok(patterns.includes("git reset --hard*"));
     assert.ok(!patterns.some(pattern => pattern.includes(".env")));
+    assert.match(denialReason("terraform destroy", [file]), /настройками Claude/);
+    const command = "sudo ls";
+    assert.match(denialReason(command, [file]), /правилом LMS/);
+    assert.match(denialReason(command, []), /pnpm test:visual/);
+    assert.equal(denialReason("pnpm test:visual", [file]), null);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

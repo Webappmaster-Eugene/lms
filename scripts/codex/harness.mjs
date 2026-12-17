@@ -215,9 +215,10 @@ export function doctor() {
   const expectedConfig = configText()
   for (const root of configRoots) check(existsSync(join(root, ".codex/config.toml")) && read(join(root, ".codex/config.toml")) === expectedConfig, `Config drift: ${root}`);
   const checkReferences = (file, label) => {
-    for (const match of read(file).matchAll(/\]\(([^\s)#]+)(?:#[^\s)]*)?\)/g)) {
-      if (/^[a-z][a-z\d+.-]*:/i.test(match[1])) continue
-      check(existsSync(resolve(dirname(file), match[1])), `Broken ${label} reference: ${match[1]}`)
+    for (const match of read(file).matchAll(/\]\((?:<([^>]+)>|([^\s)#]+)(?:#[^\s)]*)?)\)/g)) {
+      const target = (match[1] ?? match[2]).split('#')[0]
+      if (!target || /^[a-z][a-z\d+.-]*:/i.test(target)) continue
+      check(existsSync(resolve(dirname(file), target)), `Broken ${label} reference: ${target}`)
     }
   }
   for (const name of projectSkills()) {
