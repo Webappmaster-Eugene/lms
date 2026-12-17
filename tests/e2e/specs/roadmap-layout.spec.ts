@@ -95,8 +95,9 @@ test.describe('гайды и буткемпы в теме карты', () => {
     const { label, nodeId } = CONTENT.extrasTopic
     await page.goto(`/roadmaps/${CONTENT.roadmap.slug}?view=list`)
     // Прогресс и счётчики считают только курс темы «Веб-основы».
-    await expect(page.getByText(`1 курс`, { exact: true })).toBeVisible()
-    const summary = page.locator('summary').filter({ hasText: label })
+    const main = page.getByRole('main')
+    await expect(main.getByText('1 курс', { exact: true })).toBeVisible()
+    const summary = main.locator('summary').filter({ hasText: label })
     await summary.click()
     const topic = summary.locator('..')
     const bootcamp = topic.getByRole('link', { name: CONTENT.bootcamp.title, exact: true })
@@ -112,7 +113,7 @@ test.describe('гайды и буткемпы в теме карты', () => {
     expect(await page.content()).not.toContain(CONTENT.bootcamp.slug)
 
     await page.goto(`/roadmaps/${CONTENT.roadmap.slug}?view=map`)
-    const canvas = page.locator('[data-roadmap-canvas]')
+    const canvas = main.locator('[data-roadmap-canvas]')
     await assertGeometry(canvas)
     const card = canvas.locator(`.react-flow__node[data-id="${nodeId}"]`)
     await expect(card.getByText('Буткемп', { exact: true })).toBeVisible()
