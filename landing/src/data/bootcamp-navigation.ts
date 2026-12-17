@@ -1,5 +1,6 @@
 export type BootcampNavigation = {
   title: string
+  ctaLabel?: string
   path: string
   programPath: string
   formatPath: string

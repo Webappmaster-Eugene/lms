@@ -19,6 +19,6 @@ const formatPath = navigation?.formatPath ?? FORMAT_PATH
 <header class="bc-header">
   <a class="bc-brand" href={path}><BrandMark size={32} /><BrandWordmark class="bc-brand-word" /><span class="bc-brand-product">{title}</span></a>
   <nav class="bc-header-nav" aria-label="Страницы буткемпа"><a href={programPath}>Программа</a><a href={formatPath}>Как проходит</a></nav>
-  <a class="bc-header-cta" href={cta}>Оставить заявку</a>
+  <a class="bc-header-cta" href={cta}>{navigation?.ctaLabel ?? 'Оставить заявку'}</a>
 </header>
 {Astro.url.pathname === path && <BootcampLinks />}

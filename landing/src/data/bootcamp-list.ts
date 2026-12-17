@@ -25,7 +25,7 @@ export const BOOTCAMPS = [
     preparation: 'Подготовка входит в первую неделю.',
     group: react.GROUP_LIMIT,
     price: react.PRICE.text,
-    start: 'Набор пока закрыт, дата старта не объявлена.',
+    start: react.ENROLLMENT_OPEN ? 'Идёт приём заявок.' : 'Набор пока закрыт, дата старта не объявлена.',
   },
 ]
 

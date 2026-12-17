@@ -26,7 +26,7 @@ export const CONSENT_PATH = '/consent/'
 /** Версия текста политики и согласия: уходит с заявкой и меняется вместе с ними. */
 export const CONSENT_VERSION = '2026-11-10'
 /** Дата последней правки содержания страниц буткемпа: видна в подвале и в dateModified. */
-export const PAGE_UPDATED = { iso: '2026-11-17', text: '17 ноября 2026 года' }
+export const PAGE_UPDATED = { iso: '2026-12-17', text: '17 декабря 2026 года' }
 /** Плановая дата старта для разметки курса; в тексте — START. */
 export const START_ISO = '2027-02-16'
 export const START_DAY = '16 февраля'

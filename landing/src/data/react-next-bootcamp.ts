@@ -16,7 +16,9 @@ export const PRIVACY_PATH = '/privacy/'
 export const CONSENT_PATH = '/consent/'
 export const OFFER_VERSION = '2026-11-19'
 export const OFFER_DATE = '19 ноября 2026 года'
-export const PAGE_UPDATED = { iso: OFFER_VERSION, text: OFFER_DATE }
+export const PAGE_UPDATED = { iso: '2026-12-17', text: '17 декабря 2026 года' }
+// Включить при публикации дат первого потока после открытия набора в LMS.
+export const ENROLLMENT_OPEN = false
 const priceRubles = program.priceKopecks / 100
 export const PRICE = { value: priceRubles, text: `${priceRubles.toLocaleString('ru-RU').replaceAll('\u00a0', ' ')} ₽` }
 export const GROUP_LIMIT = program.groupLimit
@@ -30,6 +32,7 @@ export const NAVIGATION: BootcampNavigation = {
   programPath: PROGRAM_PATH, formatPath: FORMAT_PATH,
   paymentPath: PAYMENT_PATH, offerPath: OFFER_PATH, qualityPath: QUALITY_PATH,
   updated: PAGE_UPDATED,
+  ctaLabel: ENROLLMENT_OPEN ? 'Оставить заявку' : 'Условия набора',
 }
 export { CONSENT_VERSION }
 
