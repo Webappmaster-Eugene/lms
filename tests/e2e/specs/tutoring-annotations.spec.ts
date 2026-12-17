@@ -75,6 +75,8 @@ test('в лекции наставник рисует и печатает, уч�
     await pen.click()
     await expect(pen).toHaveAttribute('aria-pressed', 'true')
     await expect(drawing).toBeVisible()
+    // После закрытия заметок верх слайда может остаться за границей окна.
+    await drawing.scrollIntoViewIfNeeded()
     const area = await drawing.boundingBox()
     if (!area) throw new Error('Нет области рисования')
     await page.mouse.move(area.x + area.width * 0.3, area.y + area.height * 0.35)

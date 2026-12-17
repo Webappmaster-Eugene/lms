@@ -46,7 +46,7 @@ test('другое устройство видит точный урок/рол�
     let resumeGets = 0
     laptop.on('request', request => { if (new URL(request.url()).pathname === '/api/learning-state' && request.method() === 'GET') resumeGets++ })
     await laptop.goto(`/lessons/${lesson.slug}`)
-    const video = laptop.locator('video')
+    const video = laptop.getByRole('main').locator('video:visible')
     await expect(laptop.getByText(/Место остановки сохраняется в аккаунте/)).toBeVisible()
     await video.scrollIntoViewIfNeeded()
     await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.preload)).toBe('auto')
@@ -67,9 +67,9 @@ test('другое устройство видит точный урок/рол�
     await expect(resume).toContainText('Разбор интерфейса · Остановились на 12:34')
     await expect(resume).toHaveAttribute('href', `/lessons/${lesson.slug}?video=${encodeURIComponent(videoId)}#video-${encodeURIComponent(videoId)}`)
     await resume.click()
-    const resumedVideo = phone.locator('video')
+    const resumedVideo = phone.getByRole('main').locator('video:visible')
     await expect.poll(() => resumedVideo.evaluate((element: HTMLVideoElement) => Math.floor(element.currentTime))).toBe(754)
-    await expect(phone.getByText('Продолжили с 12:34')).toBeVisible()
+    await expect(phone.getByRole('main').getByText('Продолжили с 12:34')).toBeVisible()
     const otherTab = await first.newPage()
     await otherTab.goto('/')
     await expect(otherTab.getByRole('link', { name: /Продолжить с того места/ })).toContainText('12:34')
@@ -77,10 +77,10 @@ test('другое устройство видит точный урок/рол�
     // Shared navigation has priority over personal resume, without overwriting it on arrival.
     const clipHref = `/lessons/${lesson.slug}?video=${encodeURIComponent(videoId)}&t=373&rate=1.5`
     await phone.goto(clipHref)
-    await expect.poll(() => phone.locator('video').evaluate((element: HTMLVideoElement) => Math.floor(element.currentTime))).toBe(373)
-    await expect.poll(() => phone.locator('video').evaluate((element: HTMLVideoElement) => element.playbackRate)).toBe(1.5)
+    await expect.poll(() => resumedVideo.evaluate((element: HTMLVideoElement) => Math.floor(element.currentTime))).toBe(373)
+    await expect.poll(() => resumedVideo.evaluate((element: HTMLVideoElement) => element.playbackRate)).toBe(1.5)
     await phone.reload()
-    await expect.poll(() => phone.locator('video').evaluate((element: HTMLVideoElement) => Math.floor(element.currentTime))).toBe(373)
+    await expect.poll(() => resumedVideo.evaluate((element: HTMLVideoElement) => Math.floor(element.currentTime))).toBe(373)
     const personalPosition = await second.request.get(`${APP_URL}/api/learning-state?lessonId=${lesson.id}`)
     expect((await personalPosition.json()).positions[videoId].seconds).toBe(754)
 

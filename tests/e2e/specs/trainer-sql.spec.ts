@@ -46,7 +46,7 @@ test('SQL-тема по назначению: без гранта её нет н
     await expect(page.getByRole('heading', { name: 'Тренажёр кода' })).toBeVisible()
     await expect(page.getByText(topicTitle)).toHaveCount(0)
     await page.goto('/trainer/tasks')
-    await page.getByLabel('Поиск задач').fill(taskTitle)
+    await page.getByRole('main').getByLabel('Поиск задач').fill(taskTitle)
     await expect(page.getByRole('link', { name: new RegExp(taskTitle) })).toHaveCount(0)
     expect((await page.goto(`/trainer/${topicSlug}/${taskSlug}`))?.status()).toBe(404)
     expect((await learner.request.get(`${APP_URL}/api/trainer-topics/${topic}`)).status()).toBe(404)

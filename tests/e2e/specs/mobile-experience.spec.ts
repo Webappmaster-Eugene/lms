@@ -8,7 +8,7 @@ test.use({ storageState: storageStateOf('student') })
 test('название следующего шага роадмапа остаётся читаемым на узком экране', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 844 })
   await page.goto(`/roadmaps/${CONTENT.roadmap.slug}?view=list`)
-  const title = page.locator('summary').getByText('Веб-основы', { exact: true })
+  const title = page.getByRole('main').locator('summary').getByText('Веб-основы', { exact: true })
   await expect(title).toBeVisible()
   const overflow = await title.evaluate((element) => {
     element.textContent = 'НаблюдаемостьИРазвёртываниеFullstackПриложения'.repeat(4)

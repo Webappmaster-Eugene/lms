@@ -56,15 +56,16 @@ test('«Отметить пройденным» начисляет баллы: �
 
   // 10 за урок + 5 за достижение «Первый шаг».
   await page.goto('/profile')
-  await expect(page.getByText('Баллов', { exact: true }).locator('..')).toContainText('15')
-  await expect(page.getByText('Уроков пройдено', { exact: true }).locator('..')).toContainText('1')
-  await expect(page.getByText('Пройдите первый урок')).toBeVisible()
+  const profile = page.getByRole('main')
+  await expect(profile.getByText('Баллов', { exact: true }).locator('..')).toContainText('15')
+  await expect(profile.getByText('Уроков пройдено', { exact: true }).locator('..')).toContainText('1')
+  await expect(profile.getByText('Пройдите первый урок')).toBeVisible()
   await expect(page.getByRole('img', { name: /Календарь занятий\. 1 активный день: 1 урок/ })).toBeVisible()
-  await expect(page.getByText('Урок пройден', { exact: true })).toBeVisible()
+  await expect(profile.getByText('Урок пройден', { exact: true })).toBeVisible()
 
   // Остались первые два урока: 15 + 20 минут по оценке из сида.
   await page.goto(`/courses/${CONTENT.course.slug}`)
-  await expect(page.getByText('Осталось ~35 мин')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Осталось ~35 мин')).toBeVisible()
 
   // В рейтинге doer поднялся выше студента без баллов и помечен «(вы)».
   await page.goto('/leaderboard')

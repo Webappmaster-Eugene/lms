@@ -135,9 +135,10 @@ jobs:
         with:
           name: playwright-e2e-report
           path: |
-            playwright-report/
-            test-results/
-          retention-days: 14
+            test-results/**/error-context.md
+            test-results/**/test-failed-*.png
+            test-results/**/*-retry1/trace.zip
+          retention-days: 3
 
   visual:
     name: visual regression
@@ -181,6 +182,7 @@ jobs:
         with:
           name: playwright-visual-report
           path: |
-            playwright-report/
-            test-results/
-          retention-days: 14
+            test-results/**/*-actual.png
+            test-results/**/error-context.md
+            !test-results/**/*-retry*/**
+          retention-days: 1

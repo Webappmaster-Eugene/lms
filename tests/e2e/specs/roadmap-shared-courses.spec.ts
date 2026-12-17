@@ -79,7 +79,7 @@ test.describe('Курс из другого роадмапа', () => {
       const finish = async (lesson: number) => expect((await learner.request.post('/api/user-progress', { data: { lesson, isCompleted: true } })).status()).toBe(201)
       const view = await learner.newPage()
       const card = view.getByRole('link', { name: new RegExp(title) })
-      const overall = view.getByText('Прогресс назначенного обучения').locator('..')
+      const overall = view.getByRole('main').getByText('Прогресс назначенного обучения').locator('..')
 
       // Курс другой карты пройден, а программа карты - нет: на карте он виден, в проценте его нет.
       await finish(foreignLesson.id)
@@ -89,7 +89,7 @@ test.describe('Курс из другого роадмапа', () => {
       await expect(card).toContainText('0%')
       await view.goto(`/roadmaps/${key}?view=list`)
       await expect(overall).toContainText('0%')
-      await expect(view.getByText(/Все назначенные уроки пройдены/)).toHaveCount(0)
+      await expect(view.getByRole('main').getByText(/Все назначенные уроки пройдены/)).toHaveCount(0)
 
       await finish(ownLesson.id)
       await view.goto('/roadmaps')
@@ -97,7 +97,7 @@ test.describe('Курс из другого роадмапа', () => {
       await expect(card).toContainText('100%')
       await view.goto(`/roadmaps/${key}?view=list`)
       await expect(overall).toContainText('100%')
-      await expect(view.getByText(/Все назначенные уроки пройдены/)).toBeVisible()
+      await expect(view.getByRole('main').getByText(/Все назначенные уроки пройдены/)).toBeVisible()
     } finally {
       await learner.close()
       if (userId) expect((await page.request.delete(`/api/users/${userId}`)).status()).toBe(200)

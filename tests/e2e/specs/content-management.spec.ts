@@ -87,7 +87,7 @@ test.describe('Учебный контент внутри LMS', () => {
       await expect(learnerPage.getByRole('link', { name: 'Редактировать программу', exact: true })).toHaveCount(0)
       await learnerPage.goto(`${APP_URL}/lessons/${lesson.slug}`)
       await expect(learnerPage.getByRole('heading', { name: 'HTTP: запрос и ответ', exact: true })).toBeVisible()
-      await expect(learnerPage.getByText(published.description ?? '', { exact: true })).toBeVisible()
+      await expect(learnerPage.getByRole('main').getByText(published.description ?? '', { exact: true })).toBeVisible()
       await expect(learnerPage.getByRole('link', { name: 'Редактировать урок', exact: true })).toHaveCount(0)
       await learnerPage.goto(`${APP_URL}/manage`)
       await expect(learnerPage.getByRole('heading', { name: 'Учебный контент', exact: true })).toHaveCount(0)
