@@ -79,6 +79,19 @@ function browserExpanded(frame: HTMLElement): Element | null {
 
 function allFrames(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>(VIDEO_SELECTOR))
+    .filter(frame => !frame.closest('[hidden]'))
+}
+
+// Между размонтированием старого урока и появлением видео нового Suspense
+// может показывать скелетон. Сохраняем режим только для ожидаемого перехода.
+function releaseOrphanedFullscreen(pending: Arrival | null) {
+  if (arrival !== pending || !isLessonFullscreen() || lessonFullscreenTarget()) return
+  if (pending && Date.now() < pending.expiresAt &&
+    window.location.pathname === `/lessons/${pending.slug}`) {
+    window.setTimeout(() => releaseOrphanedFullscreen(pending), 150)
+    return
+  }
+  void exitLessonFullscreen()
 }
 
 /** Какое видео имеет в виду клавиша: развёрнутое, потом играющее, потом ближайшее к середине экрана. */
@@ -309,10 +322,9 @@ export function LessonSwipeNav({ slug, previous, next }: Props) {
       if (gesture.current) release(gesture.current.frame)
       gesture.current = null
       clearTimeout(pendingTimer.current)
-      // Ушли с урока совсем: новая страница режим не подхватит, а пустой экран оставлять нельзя.
-      requestAnimationFrame(() => {
-        if (isLessonFullscreen() && !lessonFullscreenTarget()) void exitLessonFullscreen()
-      })
+      if (!isLessonFullscreen()) return
+      const pending = arrival
+      requestAnimationFrame(() => releaseOrphanedFullscreen(pending))
     }
   }, [])
 

@@ -345,6 +345,28 @@ describe('во весь экран', () => {
     expect(play.mock.contexts).toEqual([screen.getByTestId('video-0')])
   })
 
+  it('не выходит из полного экрана при подгрузке следующего урока за скелетоном', async () => {
+    const page = renderLesson('b', lessonA, lessonC)
+    const previousPath = window.location.pathname
+    try {
+      // Завершаем отложенную очистку предыдущего теста на общем document.
+      await act(async () => { await new Promise(requestAnimationFrame) })
+      await enter()
+      swipe(screen.getByTestId('video-0'), LEFT)
+      expect(push).toHaveBeenCalledWith('/lessons/c', { scroll: false })
+      window.history.replaceState(null, '', '/lessons/c')
+      page.unmount()
+      await act(async () => { await new Promise(requestAnimationFrame) })
+      expect(inMode()).toBe(true)
+      renderLesson('c', { slug: 'b', title: 'Урок B' }, lessonD)
+      await settled()
+      expect(target()).toBe(screen.getByTestId('frame-0'))
+      expect(exitFullscreen).not.toHaveBeenCalled()
+    } finally {
+      window.history.replaceState(null, '', previousPath)
+    }
+  })
+
   it('пока сервер отвечает, плашка видна поверх кадра, а повторное смахивание не начинает переход заново и не отменяет запуск', async () => {
     const page = renderLesson('b', lessonA, lessonC)
     const video = screen.getByTestId('video-0')
