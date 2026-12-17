@@ -9,6 +9,7 @@ import { authSessionHash } from '@/payload/hooks/authSessionRevocations'
 import { childReq } from '@/lib/payload-req'
 import { logger } from '@/lib/telemetry'
 import { learningVideos } from '@/lib/learning-state'
+import type { EngagementMetric, EngagementOverview } from '@/lib/learning-engagement'
 import type { StudentAnalyticsSnapshot } from '@/lib/student-analytics'
 import { cleanupStudentAnalytics } from '@/server/student-analytics'
 import { lockUserPoints } from '@/lib/user-lock'
@@ -26,6 +27,27 @@ let restrictedToken: string
 let videoId: string
 let achievementId: number | null = null
 const apiRequest = (path: string, auth = token, body?: unknown, origin?: string) => new Request(`http://lms.test/api/${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { ...(auth ? { Authorization: `JWT ${auth}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(origin ? { Origin: origin } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
+// В общей тестовой БД нужный ученик может находиться за пределами первой страницы.
+// Для проверки исключения тестовых аккаунтов тоже нужно просмотреть весь список.
+async function overview(metric: EngagementMetric, period: '30' | 'all', includeTest = false) {
+  const matches: EngagementOverview['matches'] = []
+  for (let page = 1; ; page++) {
+    const query = `kind=overview&period=${period}&metric=${metric}&test=${includeTest ? 1 : 0}&page=${page}`
+    const response = await analyticsGET(apiRequest(`manage/student-analytics?${query}`, adminToken))
+    expect(response.status).toBe(200)
+    const result: EngagementOverview = await response.json()
+    matches.push(...result.matches)
+    const total = result.metrics[metric].students
+    if (!result.hasNextPage) {
+      expect(matches).toHaveLength(total)
+      expect(new Set(matches.map(item => item.id)).size).toBe(total)
+      return { metrics: result.metrics, matches }
+    }
+    expect(result.matches.length).toBeGreaterThan(0)
+    expect(matches.length).toBeLessThan(total)
+  }
+}
+
 const snapshot = async () => {
   const response = await analyticsGET(apiRequest(`manage/student-analytics?user=${student.id}`, adminToken))
   expect(response.status).toBe(200)
@@ -66,7 +88,7 @@ describe('protected admin analytics with real Payload sessions and PostgreSQL', 
       expect(result.status, JSON.stringify(report)).toBe(200)
       return report
     }
-    const before = await read('kind=overview&period=all&metric=opened')
+    const before = await overview('opened', 'all')
     const viewer = await createStudent(payload, { learningAccessMode: 'all' })
     try {
       const auth = await login(payload, viewer)
@@ -84,7 +106,7 @@ describe('protected admin analytics with real Payload sessions and PostgreSQL', 
 
       const req = await createLocalReq({ user: admin }, payload)
       await payload.delete({ collection: 'student-learning-events', where: { user: { equals: viewer.id } }, req: childReq(req, { syncStudentAnalytics: true }), overrideAccess: true })
-      const after = await read('kind=overview&period=all&metric=opened')
+      const after = await overview('opened', 'all')
       expect(after.metrics.opened.students).toBe(before.metrics.opened.students + 1)
       expect(after.matches).toContainEqual(expect.objectContaining({ id: viewer.id, count: 1 }))
       const history = await read(`kind=history&user=${viewer.id}&period=all`)
@@ -115,11 +137,7 @@ describe('protected admin analytics with real Payload sessions and PostgreSQL', 
       await payload.create({ collection: 'user-progress', overrideAccess: true, data: {
         user: learner.id, lesson: tree.lessons[1].id, isCompleted: true, completedAt: new Date().toISOString(),
       } })
-      const report = async (metric: string, test = false) => {
-        const response = await analyticsGET(apiRequest(`manage/student-analytics?kind=overview&period=30&metric=${metric}&test=${test ? 1 : 0}`, adminToken))
-        expect(response.status).toBe(200)
-        return response.json()
-      }
+      const report = (metric: EngagementMetric, test = false) => overview(metric, '30', test)
       const returns = await report('returned')
       expect(returns.matches).toContainEqual(expect.objectContaining({ id: learner.id, count: 2 }))
       expect((await report('lessons')).matches).toContainEqual(expect.objectContaining({ id: learner.id, count: 1 }))

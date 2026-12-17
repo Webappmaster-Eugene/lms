@@ -57,6 +57,7 @@ export const VALID: Record<string, (ctx: FixtureContext) => Data> = {
   'account-freezes': (ctx) => ({ user: ctx.studentId, startsAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(), endsAt: null, reason: 'vacation', automatic: false }),
   'auth-session-revocations': (ctx) => ({ user: ctx.studentId, sessionHash: createHash('sha256').update(uid('session-fixture')).digest('hex'), expiresAt: new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString() }),
   'student-session-telemetry': (ctx) => ({ user: ctx.studentId, sessionHash: createHash('sha256').update(uid('telemetry')).digest('hex'), firstSeenAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 86400000).toISOString(), device: 'desktop', browser: 'Chromium', os: 'Linux' }),
+  'learning-history-entries': (ctx) => ({ user: ctx.studentId, key: uid('history-entry'), kind: 'lesson_view', lessonId: ctx.lessonId, at: new Date().toISOString() }),
   'student-learning-events': (ctx) => ({ user: ctx.studentId, eventKey: uid('learning-event'), type: 'lesson_completed', source: 'server', at: new Date().toISOString() }),
   'student-activity-days': (ctx) => ({ user: ctx.studentId, key: uid('activity-day').slice(0, 40), day: '2026-11-13', minutes: 1, lessonsCompleted: 0, trainerSolved: 0 }),
   'admin-digests': () => ({ kind: 'inactive-students', period: uid('digest-week').slice(0, 40) }),

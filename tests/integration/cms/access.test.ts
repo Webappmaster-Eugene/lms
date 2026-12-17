@@ -63,6 +63,7 @@ const MATRIX: Record<string, Matrix> = {
   // Замораживают только операции экрана учеников; в коллекции - история для администратора.
   'account-freezes': { create: 'nobody', read: 'admin', update: 'nobody', delete: 'nobody' },
   'student-session-telemetry': { create: 'nobody', read: 'nobody', update: 'nobody', delete: 'nobody' },
+  'learning-history-entries': { create: 'nobody', read: 'nobody', update: 'nobody', delete: 'nobody' },
   'student-learning-events': { create: 'nobody', read: 'nobody', update: 'nobody', delete: 'nobody' },
   'student-activity-days': { create: 'nobody', read: 'nobody', update: 'nobody', delete: 'nobody' },
   'admin-digests': { create: 'nobody', read: 'nobody', update: 'nobody', delete: 'nobody' },
@@ -138,6 +139,7 @@ const PATCH: Record<string, Record<string, unknown>> = {
   'auth-session-revocations': { expiresAt: new Date().toISOString() },
   'account-freezes': { note: 'Обновлено' },
   'student-session-telemetry': { device: 'phone' },
+  'learning-history-entries': { path: '/courses' },
   'student-learning-events': { source: 'observed' },
   'student-activity-days': { minutes: 2 },
   'admin-digests': { summary: 'Обновлено' },
