@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { WeeklyLearning } from '@/components/learning/WeeklyLearning'
 import type { Metadata } from 'next'
 import { getLearningRequest } from '@/server/learning-request'
 import Link from 'next/link'
@@ -274,6 +276,8 @@ export default async function DashboardPage() {
         <StatCard icon={Trophy} color="success" value={achievementsData.totalDocs} label="Достижений" />
         <StatCard icon={Award} color="primary" value={certificatesCount} label="Сертификатов" />
       </div>
+
+      <Suspense fallback={null}><WeeklyLearning /></Suspense>
 
       {/* Мои курсы */}
       {coursesWithProgress.length === 0 && (

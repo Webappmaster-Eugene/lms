@@ -90,6 +90,7 @@ export interface Config {
     notes: Note;
     bookmarks: Bookmark;
     'guide-reads': GuideRead;
+    'platform-feedback': PlatformFeedback;
     comments: Comment;
     'reply-templates': ReplyTemplate;
     notifications: Notification;
@@ -168,6 +169,7 @@ export interface Config {
     notes: NotesSelect<false> | NotesSelect<true>;
     bookmarks: BookmarksSelect<false> | BookmarksSelect<true>;
     'guide-reads': GuideReadsSelect<false> | GuideReadsSelect<true>;
+    'platform-feedback': PlatformFeedbackSelect<false> | PlatformFeedbackSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
     'reply-templates': ReplyTemplatesSelect<false> | ReplyTemplatesSelect<true>;
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
@@ -1396,6 +1398,23 @@ export interface GuideRead {
   helpful?: ('yes' | 'no') | null;
   comment?: string | null;
   feedbackAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Один ответ на ученика. Удовлетворённость и удобство от 1 до 5, готовность рекомендовать от 0 до 10.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "platform-feedback".
+ */
+export interface PlatformFeedback {
+  id: number;
+  user: number | User;
+  satisfaction: number;
+  ease: number;
+  recommendation: number;
+  obstacles?: string | null;
+  suggestions?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -3464,6 +3483,20 @@ export interface GuideReadsSelect<T extends boolean = true> {
   helpful?: T;
   comment?: T;
   feedbackAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "platform-feedback_select".
+ */
+export interface PlatformFeedbackSelect<T extends boolean = true> {
+  user?: T;
+  satisfaction?: T;
+  ease?: T;
+  recommendation?: T;
+  obstacles?: T;
+  suggestions?: T;
   updatedAt?: T;
   createdAt?: T;
 }

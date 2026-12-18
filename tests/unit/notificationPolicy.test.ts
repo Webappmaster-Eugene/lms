@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deliveryOutcome, dueReminderStage, pushEndpoint, safeNotificationLink, validTimezone } from '@/lib/notification-policy'
+import { deliveryOutcome, dueReminderStage, learningReminder, pushEndpoint, safeNotificationLink, validTimezone } from '@/lib/notification-policy'
 
 describe('notification privacy and reminder policy', () => {
   const baseline = { lastLearningAt: '2026-10-01T15:00:00Z', reminderStage: 0, timezone: 'Europe/Moscow', reminderHour: 18 }
@@ -9,6 +9,13 @@ describe('notification privacy and reminder policy', () => {
     expect(dueReminderStage({ ...baseline, reminderStage: 1, lastReminderAt: '2026-10-04T15:00:00Z' }, new Date('2026-10-08T15:00:00Z'))).toBe(2)
     expect(dueReminderStage({ ...baseline, reminderStage: 2, lastReminderAt: '2026-10-08T15:00:00Z' }, new Date('2026-10-15T15:00:00Z'))).toBe(3)
     expect(dueReminderStage({ ...baseline, reminderStage: 3 }, new Date('2026-12-15T15:00:00Z'))).toBeNull()
+  })
+  it('направляет к доступной практике и предупреждает о паузе в конце серии', () => {
+    expect(learningReminder(1, true).link).toBe('/')
+    expect(learningReminder(2, true).message).toContain('отметьте')
+    expect(learningReminder(1, false).link).toBe('/trainer')
+    expect(learningReminder(2, false).message).toContain('задачу')
+    expect(learningReminder(3, false)).toMatchObject({ link: '/trainer', message: expect.stringContaining('паузу') })
   })
   it('does not flood missed reminders or notify at night, after a study return or in unknown zones', () => {
     expect(dueReminderStage({ ...baseline, lastReminderAt: '2026-10-14T15:00:00Z' }, new Date('2026-10-15T15:00:00Z'))).toBeNull()

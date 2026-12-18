@@ -32,6 +32,26 @@ export function dueReminderStage(input: { lastLearningAt: string; lastReminderAt
   return stage + 1
 }
 
+/** Текст может появиться на заблокированном экране, поэтому без названий материалов. */
+export function learningReminder(stage: number, hasLessons: boolean) {
+  const link = hasLessons ? '/' : '/trainer'
+  if (stage === 3) return {
+    link,
+    title: 'Вернитесь к учёбе, когда будет удобно',
+    message: 'Сделаем паузу в напоминаниях до следующего занятия. Ваш прогресс сохранён.',
+  }
+  if (!hasLessons) return {
+    link,
+    title: 'Пора попрактиковаться?',
+    message: stage === 1 ? 'В тренажёре остались нерешённые задачи. Выберите одну для разминки.' : 'Вернитесь к знакомой теме и попробуйте решить ещё одну задачу.',
+  }
+  return {
+    link,
+    title: 'Продолжим обучение?',
+    message: stage === 1 ? 'Откройте урок и уделите ему несколько минут.' : 'Можно начать с повторения. Если урок уже пройден, отметьте его внизу страницы.',
+  }
+}
+
 export function pushEndpoint(value: unknown): URL | null {
   if (typeof value !== 'string' || value.length > 2048) return null
   try {

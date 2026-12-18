@@ -319,6 +319,7 @@ async function Completion({ navigation, progress, lesson, req, progressId }: {
 
   return (
     <CompletionButton
+      key={lesson.id}
       lessonId={lesson.id}
       isCompleted={completedLessonIds.has(String(lesson.id))}
       progressId={progressId}

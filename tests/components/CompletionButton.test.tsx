@@ -282,6 +282,19 @@ describe('кнопка завершения урока', () => {
     const next = { slug: 'hooks', title: 'Хуки' }
     const videoEnded = () => act(() => void window.dispatchEvent(new CustomEvent(VIDEO_ENDED_EVENT)))
 
+    it('на 90% предлагает только свой урок, не ставит отметку сам и не открывает повторно после закрытия', async () => {
+      render(<CompletionButton lessonId={1} isCompleted={false} next={next} />)
+      const reach = (lessonId: number) => act(() => void window.dispatchEvent(new CustomEvent('lms:video-threshold', { detail: { lessonId } })))
+      reach(2)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      reach(1)
+      expect(screen.getByRole('dialog', { name: 'Просмотрено 90% видео' })).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
+      videoEnded()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(fetch).not.toHaveBeenCalled()
+    })
+
     it('до конца видео предложения нет', () => {
       render(<CompletionButton lessonId={1} isCompleted={false} next={next} />)
 

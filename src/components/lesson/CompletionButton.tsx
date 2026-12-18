@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, CheckCircle2, Circle, Loader2, PartyPopper, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 
+import { VIDEO_THRESHOLD_EVENT } from '@/lib/video-completion'
 import { VIDEO_ENDED_EVENT } from '@/lib/video-memory'
 
 type Props = {
@@ -39,14 +40,24 @@ export function CompletionButton({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const router = useRouter()
-  // Видео досмотрено, а кнопка — внизу страницы: предлагаем отметить урок прямо здесь.
-  const [prompt, setPrompt] = useState(false)
+  const [prompt, setPrompt] = useState('')
+  const dismissed = useRef(false)
 
   useEffect(() => {
-    const onEnded = () => setPrompt(true)
-    window.addEventListener(VIDEO_ENDED_EVENT, onEnded)
-    return () => window.removeEventListener(VIDEO_ENDED_EVENT, onEnded)
-  }, [])
+    const offer = (event: Event) => {
+      const target = (event as CustomEvent<{ lessonId?: number }>).detail?.lessonId
+      if (dismissed.current || (target !== undefined && target !== lessonId)) return
+      if (event.type === VIDEO_THRESHOLD_EVENT) {
+        if (!completed) setPrompt('Просмотрено 90% видео')
+      } else setPrompt('Видео досмотрено')
+    }
+    window.addEventListener(VIDEO_THRESHOLD_EVENT, offer)
+    window.addEventListener(VIDEO_ENDED_EVENT, offer)
+    return () => {
+      window.removeEventListener(VIDEO_THRESHOLD_EVENT, offer)
+      window.removeEventListener(VIDEO_ENDED_EVENT, offer)
+    }
+  }, [lessonId, completed])
 
   async function toggleCompletion() {
     // «Урок пройден» выглядит как статус, а нажатие по нему снимает отметку: случайный
@@ -113,7 +124,7 @@ export function CompletionButton({
       {showPrompt && (
         <div
           role="dialog"
-          aria-label="Видео досмотрено"
+          aria-label={prompt}
           className="platform-bottom-notice fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-40 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-xl lg:inset-x-auto lg:right-6 lg:bottom-6"
         >
           <div className="min-w-0 flex-1 text-sm">
@@ -124,8 +135,9 @@ export function CompletionButton({
               </Link>
             ) : (
               <>
-                <p className="font-medium text-foreground">Видео досмотрено</p>
+                <p className="font-medium text-foreground">{prompt}</p>
                 <p className="text-muted-foreground">Отметить урок пройденным?</p>
+                {error && <p role="alert" className="text-destructive">{error}</p>}
               </>
             )}
           </div>
@@ -142,7 +154,7 @@ export function CompletionButton({
           )}
           <button
             type="button"
-            onClick={() => setPrompt(false)}
+            onClick={() => { dismissed.current = true; setPrompt('') }}
             aria-label="Закрыть"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
           >
@@ -169,7 +181,7 @@ export function CompletionButton({
         )}
         {completed ? 'Урок пройден' : 'Отметить пройденным'}
       </button>
-      {error && (
+      {error && !showPrompt && (
         <p role="alert" className="text-sm text-destructive">{error}</p>
       )}
       {/* Урок отмечен — дальше один шаг, а не прокрутка до навигации внизу страницы. */}

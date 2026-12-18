@@ -6,7 +6,7 @@ import type { NotificationPreference, PushSubscription, User } from '@/payload-t
 import { relationId } from '@/lib/relation-id'
 import { childReq } from '@/lib/payload-req'
 import { logger } from '@/lib/telemetry'
-import { dueReminderStage, safeNotificationLink } from '@/lib/notification-policy'
+import { dueReminderStage, learningReminder, safeNotificationLink } from '@/lib/notification-policy'
 import { authSessionHash } from '@/payload/hooks/authSessionRevocations'
 import { notificationLinkIsVisible } from '@/server/notification-visibility'
 import { getTrainerAccess } from '@/server/trainer-access'
@@ -180,7 +180,7 @@ export async function runNotificationJobs(payload: Payload): Promise<{ skipped: 
         const trainer = await getTrainerAccess(payload, user, req)
         const completedTasks = trainer.hasAccess ? await payload.count({ collection: 'user-trainer-progress', where: { and: [{ user: { equals: user.id } }, { task: { in: trainer.accessibleTaskIds } }, { isCompleted: { equals: true } }] }, req, overrideAccess: true }) : { totalDocs: 0 }
         if (completed.totalDocs >= accessible.totalDocs && completedTasks.totalDocs >= trainer.accessibleTaskIds.length) return
-        await payload.create({ collection: 'notifications', data: { user: user.id, title: 'Продолжим обучение?', message: 'Небольшой шаг тоже помогает двигаться вперёд. Вернитесь к последнему уроку, когда вам удобно.', type: 'learning_reminder', link: '/' }, req, overrideAccess: true, depth: 0 })
+        await payload.create({ collection: 'notifications', data: { user: user.id, type: 'learning_reminder', ...learningReminder(stage, completed.totalDocs < accessible.totalDocs) }, req, overrideAccess: true, depth: 0 })
         await payload.update({ collection: 'notification-preferences', id: prefs.id, data: { reminderStage: stage, lastReminderAt: new Date().toISOString() }, req, overrideAccess: true, depth: 0 })
         reminders += 1
       })

@@ -1,6 +1,7 @@
 'use client'
 
 import { learningStorageKey, readLocalLearningPosition, saveLocalLearningPosition, useLessonLearning } from '@/components/lesson/LessonLearningProvider'
+import { VIDEO_THRESHOLD_EVENT, videoCompletion } from '@/lib/video-completion'
 import { useVideoEngagement } from '@/hooks/use-video-engagement'
 import { newerPosition, type VideoPosition } from '@/lib/learning-state'
 
@@ -131,10 +132,16 @@ export function useVideoMemory(videoRef: RefObject<HTMLVideoElement | null>, key
       if (announceRef.current) setResumedFrom(target)
     }
 
+    const completion = storageKey ? videoCompletion(video, storageKey, duration) : null
+    let notified = false
     const onTime = () => {
       if (pendingRef.current !== null) return
       if (!storageKey) interactedRef.current = true
       if (!interactedRef.current) return
+      if (!notified && !video.seeking && completion?.reached()) {
+        notified = true
+        window.dispatchEvent(new CustomEvent(VIDEO_THRESHOLD_EVENT, { detail: { lessonId } }))
+      }
       const t = video.currentTime
       if (storageKey && (!observedRef.current || observedRef.current.seconds !== Math.floor(t))) {
         observedRef.current = { seconds: Math.floor(t), at: Date.now(), ended: false }
@@ -146,6 +153,7 @@ export function useVideoMemory(videoRef: RefObject<HTMLVideoElement | null>, key
       } else persistObserved(t)
     }
     const onPause = () => {
+      completion?.remember()
       if (pendingRef.current === null && interactedRef.current) persistObserved(video.currentTime)
     }
     let finished = false
@@ -153,7 +161,10 @@ export function useVideoMemory(videoRef: RefObject<HTMLVideoElement | null>, key
       finished = true
       persistObserved(video.currentTime, true)
       clearPosition(key)
-      window.dispatchEvent(new CustomEvent(VIDEO_ENDED_EVENT))
+      if (!completion || completion.reached() || !Number.isFinite(duration ?? video.duration)) {
+        window.dispatchEvent(new CustomEvent(VIDEO_ENDED_EVENT, { detail: { lessonId } }))
+      }
+      completion?.remember()
     }
     const onPlay = () => {
       interactedRef.current = true
@@ -167,6 +178,7 @@ export function useVideoMemory(videoRef: RefObject<HTMLVideoElement | null>, key
       if (pendingRef.current === null) persistObserved(video.currentTime)
     }
     const onPageHide = () => {
+      completion?.remember()
       if (!finished && interactedRef.current && pendingRef.current === null) persistObserved(video.currentTime, false, true)
     }
     // Прерванная подготовка (lesson-video-warmup) обнуляет позицию: вернём её с новыми метаданными.
@@ -250,7 +262,7 @@ export function useVideoMemory(videoRef: RefObject<HTMLVideoElement | null>, key
       video.removeEventListener('play', onPlay)
       video.removeEventListener('ratechange', onRate)
     }
-  }, [videoRef, key, duration, canSeek, storageKey, syncReady, syncPositions, syncSave, search])
+  }, [videoRef, key, duration, canSeek, lessonId, storageKey, syncReady, syncPositions, syncSave, search])
 
   const setRate = useCallback(
     (next: number) => {

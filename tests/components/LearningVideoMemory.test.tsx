@@ -249,3 +249,37 @@ describe('синхронизация места остановки', () => {
     expect(screen.queryByText(/Продолжили с/)).not.toBeInTheDocument()
   })
 })
+
+it('предлагает отметку на 90% разных отрезков с учётом прошлого просмотра и без повторов', async () => {
+  const notify = vi.fn()
+  window.addEventListener('lms:video-threshold', notify)
+  const watch = (element: HTMLVideoElement, start: number, end: number) => {
+    Object.defineProperty(element, 'played', { configurable: true, value: { length: 1, start: () => start, end: () => end } })
+    element.currentTime = end
+    fireEvent.timeUpdate(element)
+  }
+  try {
+    const first = player()
+    const clip = video(first.container)
+    await waitFor(() => expect(writes.length).toBeGreaterThan(0))
+    metadata(clip)
+    fireEvent.play(clip)
+    watch(clip, 0, 300)
+    fireEvent.pause(clip)
+    first.unmount()
+    const second = player()
+    const next = video(second.container)
+    await waitFor(() => expect(screen.queryByText('Загружаем место остановки…')).not.toBeInTheDocument())
+    metadata(next)
+    fireEvent.play(next)
+    watch(next, 590, 600)
+    watch(next, 200, 529)
+    expect(notify).not.toHaveBeenCalled()
+    watch(next, 200, 530)
+    watch(next, 200, 590)
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(notify.mock.calls[0][0].detail.lessonId).toBe(10)
+  } finally {
+    window.removeEventListener('lms:video-threshold', notify)
+  }
+})
