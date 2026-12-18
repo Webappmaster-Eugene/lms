@@ -37,6 +37,7 @@ export function NodeCourseList({ courses }: { courses: NodeCourse[] }) {
               </span>
             </div>
 
+            {course.isOptional && <p className="mt-1 text-xs text-muted-foreground">Необязательный курс · не влияет на прогресс карты</p>}
             <div
               className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
               role="progressbar"

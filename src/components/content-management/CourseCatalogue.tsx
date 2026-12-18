@@ -43,6 +43,7 @@ export function CourseCatalogue({ courses, roadmaps, nodes, roadmapId, nodeId, q
                 <Link href={`/manage/courses/${course.id}`} className="break-words font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring">{course.title}</Link>
                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   <PublicationStatus published={course.isPublished === true} />
+                  {course.isOptional && <span>Необязательный курс</span>}
                   <span>{roadmapTitles.get(relationId(course.roadmap) ?? 0)}</span>
                 </div>
               </div>

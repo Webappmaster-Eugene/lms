@@ -97,6 +97,16 @@ export const Courses: CollectionConfig = {
       },
     },
     {
+      name: 'isOptional',
+      type: 'checkbox',
+      defaultValue: false,
+      label: 'Необязательный курс',
+      admin: {
+        position: 'sidebar',
+        description: 'Курс не влияет на прогресс и получение сертификата роадмапа. Доступ к курсу и прогресс внутри него сохраняются.',
+      },
+    },
+    {
       name: 'assignedOnly',
       type: 'checkbox',
       defaultValue: false,

@@ -9,6 +9,7 @@ export type NodeStatus = 'locked' | 'available' | 'in-progress' | 'completed'
 
 /** Курс, отнесённый к теме карты. */
 export type NodeCourse = {
+  isOptional?: boolean
   slug: string
   title: string
   totalLessons: number

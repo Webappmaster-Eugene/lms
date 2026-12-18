@@ -27,7 +27,7 @@ const node = (id: number, label: string, nodeType: RoadmapNode['nodeType']): Roa
 const courses = [
   course(5, 'Node.js с нуля', { roadmapNode: 11 }),
   course(6, 'Express и REST', { roadmapNode: { ...node(12, 'HTTP', 'topic') }, isPublished: false }),
-  course(7, 'React-хуки', { roadmap: { ...roadmaps[1] } }),
+  course(7, 'React-хуки', { roadmap: { ...roadmaps[1] }, isOptional: true }),
 ]
 const titles = () => within(screen.getByRole('list')).getAllByRole('link', { name: /^(?!Программа)/ }).map((link) => link.textContent)
 
@@ -43,6 +43,8 @@ describe('каталог курсов для редактирования', () =
     const react = screen.getByRole('link', { name: 'React-хуки' }).closest('li') as HTMLElement
     expect(within(react).getByText('Опубликован')).toBeInTheDocument()
     expect(within(react).getByText('Frontend React')).toBeInTheDocument()
+    expect(within(react).getByText('Необязательный курс')).toBeInTheDocument()
+    expect(within(express).queryByText('Необязательный курс')).not.toBeInTheDocument()
   })
 
   it('ищет по названию без учёта регистра и пробелов по краям', () => {

@@ -231,3 +231,11 @@ describe('каталог', () => {
     expect(screen.getByText('1 из 3')).toBeInTheDocument()
   })
 })
+
+it('показывает метку необязательного курса, сохраняя обычную ссылку и прогресс', () => {
+  render(<CourseCatalog courses={[course('extra', { isOptional: true, completedCount: 2, progressPercent: 50 })]} />)
+  const card = screen.getByRole('link', { name: /Курс extra/ })
+  expect(card).toHaveAttribute('href', '/courses/c-extra')
+  expect(card).toHaveTextContent('Необязательный курс')
+  expect(card).toHaveTextContent('50%')
+})

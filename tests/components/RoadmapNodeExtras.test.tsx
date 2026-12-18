@@ -143,3 +143,12 @@ describe('поиск по карте', () => {
     expect(screen.getByRole('complementary', { name: 'Тема «Карьера»' })).toBeInTheDocument()
   })
 })
+
+it('необязательный курс в теме хранит свой счётчик и ссылку на продолжение', () => {
+  const optional = course({ isOptional: true, nextLesson: { title: 'Хуки', slug: 'hooks' } })
+  render(<RoadmapNodePanel data={data({ courses: [optional], extras: [] })} onClose={vi.fn()} />)
+  expect(screen.getByText(/Необязательный курс/)).toBeInTheDocument()
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '30')
+  expect(screen.getByRole('link', { name: /Продолжить: Хуки/ })).toHaveAttribute('href', '/lessons/hooks')
+  expect(screen.queryByText(/Материалы готовятся/)).not.toBeInTheDocument()
+})

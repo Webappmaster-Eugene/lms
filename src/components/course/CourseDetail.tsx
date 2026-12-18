@@ -61,7 +61,7 @@ async function loadCourse(slug: string, area: CourseArea) {
     },
     limit: 1,
     depth: 0,
-    select: { title: true, slug: true, roadmap: true, estimatedHours: true, isBootcamp: true },
+    select: { title: true, slug: true, roadmap: true, estimatedHours: true, isBootcamp: true, isOptional: true },
     overrideAccess: false,
     req,
   })
@@ -204,6 +204,9 @@ async function CourseProgramme({ course, payload, user, req, access, bootcamp, n
       {/* Заголовок */}
       <div>
         <h1 className="text-2xl font-bold text-foreground">{course.title}</h1>
+        {course.isOptional && !bootcamp && (
+          <p className="mt-2 text-sm text-muted-foreground">Необязательный курс. Ваш прогресс сохраняется отдельно и не влияет на получение сертификата за роадмап.</p>
+        )}
         {navigation && <div className="mt-3">{navigation}</div>}
         <div className="mt-3"><ShareButton title={course.title} /></div>
         <div className="mt-2 flex items-center gap-4 text-sm text-muted-foreground">

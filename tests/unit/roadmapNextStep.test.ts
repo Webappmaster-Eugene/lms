@@ -178,3 +178,12 @@ describe('недавние курсы', () => {
     expect(recentCourseIds([{ lessonId: 'x', at: '2026-09-01' }], new Map())).toEqual([])
   })
 })
+
+it('оба способа выбора следующего шага пропускают даже начатый необязательный курс', () => {
+  const extra = step('optional', { isOptional: true, completedCount: 2 })
+  const required = step('required', { isOptional: null })
+  for (const choose of [pickNextStep, pickSequentialNextStep]) {
+    expect(choose([extra, required])).toBe(required)
+    expect(choose([extra])).toBeNull()
+  }
+})

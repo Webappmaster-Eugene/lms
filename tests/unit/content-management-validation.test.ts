@@ -23,6 +23,17 @@ describe('Валидация управления учебным контент�
     expect(() => validateContentInput('lessons', { title: 'Урок', course: 1, order: -1 })).toThrow()
   })
 
+  it('принимает флаг необязательности только у курса и только как логическое значение', () => {
+    expect(validateContentInput('courses', { title: 'Курс', roadmap: 1, isOptional: true }).data.isOptional).toBe(true)
+    expect(validateContentInput('courses', { isOptional: false, expectedUpdatedAt: timestamp }, true).data).toEqual({ isOptional: false })
+    for (const isOptional of ['false', null, 0]) {
+      expect(() => validateContentInput('courses', { title: 'Курс', roadmap: 1, isOptional })).toThrow('обязателен ли курс')
+    }
+    for (const collection of ['sections', 'lessons'] as const) {
+      expect(() => validateContentInput(collection, { title: 'Материал', course: 1, isOptional: true })).toThrow('нельзя изменять')
+    }
+  })
+
   it('редактирование обязательно несёт timestamp, а partial update не требует заголовка', () => {
     expect(() => validateContentInput('lessons', { description: 'Описание' }, true)).toThrow('expectedUpdatedAt')
     expect(validateContentInput('lessons', { description: 'Описание', expectedUpdatedAt: timestamp }, true)).toEqual({ data: { description: 'Описание' }, expectedUpdatedAt: timestamp })

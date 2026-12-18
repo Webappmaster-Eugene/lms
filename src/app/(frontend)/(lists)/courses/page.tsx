@@ -28,7 +28,7 @@ export default async function CoursesListPage() {
         // Буткемп — отдельный раздел меню, в каталоге курсов его нет.
         where: { and: [{ isPublished: { equals: true } }, notBootcamp] },
         sort: ['order', 'id'],
-        select: { title: true, slug: true, estimatedHours: true, roadmap: true },
+        select: { title: true, slug: true, estimatedHours: true, roadmap: true, isOptional: true },
         depth: 0,
         overrideAccess: false,
         req,
@@ -114,6 +114,7 @@ export default async function CoursesListPage() {
     return {
       id: cId,
       title: course.title,
+      isOptional: course.isOptional === true,
       slug: course.slug,
       estimatedHours: access.catalogVisibility === 'catalog' ? course.estimatedHours : null,
       roadmapTitle: roadmap?.title ?? null,

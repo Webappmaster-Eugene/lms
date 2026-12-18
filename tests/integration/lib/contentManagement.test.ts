@@ -109,6 +109,17 @@ describe('запись контента: ветки проверок и ошиб
     expect((await payload.count({ collection: 'courses', where: { title: { equals: title } } })).totalDocs).toBe(0)
   })
 
+  it('по умолчанию курс обязателен, изменение флага сохраняет публикацию, доступ и адрес', async () => {
+    const created = await write('courses', { title: uid('Курс'), roadmap: tree.roadmap.id, isPublished: true })
+    expect(created.status).toBe(201)
+    const { id, slug, updatedAt, isOptional } = created.body.doc
+    expect(isOptional).toBe(false)
+    const changed = await write('courses', { isOptional: true, expectedUpdatedAt: updatedAt }, { id })
+    expect(changed.status).toBe(200)
+    const course = await payload.findByID({ collection: 'courses', id, depth: 0 })
+    expect(course).toMatchObject({ slug, isOptional: true, assignedOnly: false, isPublished: true })
+  })
+
   it('пререквизиты: свой курс, повтор и несуществующий отклоняются, существующие сохраняются', async () => {
     const created = await write('courses', { title: uid('Курс'), roadmap: tree.roadmap.id, prerequisites: [tree.course.id] })
     expect(created.status).toBe(201)

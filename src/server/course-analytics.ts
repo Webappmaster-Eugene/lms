@@ -20,7 +20,7 @@ const rowsOf = <T>(result: unknown) => (result as { rows?: T[] }).rows ?? []
 const num = (value: unknown) => value === null || value === undefined ? 0 : Number(value)
 const intArray = (ids: Iterable<number>) => `{${[...ids].filter((id) => Number.isSafeInteger(id)).join(',')}}`
 
-type CourseMeta = { id: number; title: string; slug: string; roadmap_id: number | null; is_bootcamp: boolean | null; assigned_only: boolean | null; roadmap_title: string | null }
+type CourseMeta = { id: number; title: string; slug: string; roadmap_id: number | null; is_bootcamp: boolean | null; assigned_only: boolean | null; is_optional: boolean | null; roadmap_title: string | null }
 type LessonMeta = { id: number; course_id: number; title: string; slug: string }
 
 async function studentIds(payload: Payload): Promise<number[]> {
@@ -72,7 +72,7 @@ export async function coursesOverview(payload: Payload, req: PayloadRequest, que
   for (const id of students) access.set(id, new Set((await getLearningAccess(payload, { id }, req)).accessibleCourseIds))
   const [courses, doneRows, viewedRows, activityRows, questionRows] = await Promise.all([
     db(payload).execute(sql`
-      select c.id, c.title, c.slug, c.roadmap_id, c.is_bootcamp, c.assigned_only, r.title as roadmap_title
+      select c.id, c.title, c.slug, c.roadmap_id, c.is_bootcamp, c.assigned_only, c.is_optional, r.title as roadmap_title
       from courses c left join roadmaps r on r.id = c.roadmap_id where c.is_published order by c.id`).then((result) => rowsOf<CourseMeta>(result)),
     db(payload).execute(sql`select user_id, lesson_id from user_progress where is_completed and user_id = any(${intArray(students)}::int[])`).then((result) => rowsOf<{ user_id: number; lesson_id: number }>(result)),
     db(payload).execute(sql`select user_id, lesson_id from lesson_learning_states where user_id = any(${intArray(students)}::int[])`).then((result) => rowsOf<{ user_id: number; lesson_id: number }>(result)),
@@ -127,14 +127,14 @@ export async function coursesOverview(payload: Payload, req: PayloadRequest, que
     })
   }
 
-  // Программа роадмапа - как у сертификата (isRoadmapCompleted): только его опубликованные курсы без
-  // «только по назначению». Курсы других карт в темах (sharedCourses) в неё не входят.
+  // Программа карты совпадает с условиями сертификата. В отчёте по курсам остаются и дополнительные.
   const roadmaps = await collectAllPages(({ page, limit }) => payload.find({ collection: 'roadmaps', where: { isPublished: { equals: true } }, select: { title: true, slug: true }, depth: 0, sort: 'title', page, limit, overrideAccess: true, req }), { label: 'роадмапы для аналитики' })
   const roadmapRows: RoadmapRow[] = []
   const programmes = new Map<number, number[]>()
   for (const roadmap of roadmaps) {
-    const programme = courses.filter((course) => Number(course.roadmap_id) === roadmap.id && !course.assigned_only).map((course) => Number(course.id))
-    programmes.set(roadmap.id, programme)
+    const own = courses.filter((course) => Number(course.roadmap_id) === roadmap.id && !course.assigned_only)
+    programmes.set(roadmap.id, own.map((course) => Number(course.id)))
+    const programme = own.filter((course) => !course.is_optional).map((course) => Number(course.id))
     const ordered = programme.flatMap((id) => lessons.get(id) ?? [])
     const withAccess = students.filter((user) => programme.some((id) => access.get(user)?.has(id)))
     const learners = students.filter((user) => startedIn(user, ordered))

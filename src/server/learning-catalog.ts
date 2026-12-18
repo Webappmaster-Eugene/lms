@@ -9,7 +9,7 @@ import { notBootcamp } from '@/lib/course-path'
 
 export type LearningCatalog = Omit<LearningPolicyMetadata, 'lessons'>
 export type RoadmapContent = {
-  courses: Pick<Course, 'id' | 'title' | 'slug' | 'estimatedHours' | 'prerequisites' | 'roadmapNode' | 'order' | 'isPublished' | 'roadmap'>[]
+  courses: Pick<Course, 'id' | 'title' | 'slug' | 'estimatedHours' | 'prerequisites' | 'roadmapNode' | 'order' | 'isPublished' | 'isOptional' | 'roadmap'>[]
   nodes: (Pick<RoadmapNode, 'id' | 'nodeId' | 'nodeType' | 'course' | 'label' | 'positionX' | 'positionY' | 'bullets' | 'icon' | 'description' | 'stage' | 'color' | 'order' | 'roadmap'> & { guides: number[]; bootcamps: number[]; sharedCourses: number[] })[]
   edges: Pick<RoadmapEdge, 'id' | 'edgeId' | 'source' | 'target' | 'edgeType' | 'animated' | 'roadmap'>[]
 }
@@ -82,7 +82,7 @@ export function validCatalog(value: unknown): value is LearningCatalog {
 }
 function validRoadmap(value: unknown): value is RoadmapContent {
   return object(value) && keys(value, ['courses', 'nodes', 'edges']) &&
-    rows(value.courses, (row) => keys(row, ['id', 'title', 'slug', 'estimatedHours', 'prerequisites', 'roadmapNode', 'order', 'isPublished', 'roadmap']) &&
+    rows(value.courses, (row) => keys(row, ['id', 'title', 'slug', 'estimatedHours', 'prerequisites', 'roadmapNode', 'order', 'isPublished', 'isOptional', 'roadmap']) && typeof row.isOptional === 'boolean' &&
       typeof row.title === 'string' && typeof row.slug === 'string' && number(row.estimatedHours) && number(row.order) && boolean(row.isPublished) && relation(row.roadmap) && relation(row.roadmapNode) &&
       (row.prerequisites == null || Array.isArray(row.prerequisites) && row.prerequisites.every(id))) &&
     rows(value.nodes, (row) => keys(row, ['id', 'nodeId', 'nodeType', 'course', 'guides', 'bootcamps', 'sharedCourses', 'label', 'positionX', 'positionY', 'bullets', 'icon', 'description', 'stage', 'color', 'order', 'roadmap']) &&
@@ -160,16 +160,16 @@ export function sharedRoadmapsByCourse(catalog: LearningCatalog): Map<number, nu
 /** Internal metadata only. Callers must apply fresh browsing policy and text protection. */
 export async function getRoadmapContent(payload: Payload, roadmapId: number, req?: Partial<PayloadRequest>): Promise<RoadmapContent> {
   if (!Number.isSafeInteger(roadmapId) || roadmapId < 1) throw new APIError('Некорректный роадмап', 400)
-  // Новое имя: запись прежнего кода (без курсов других роадмапов в темах) не должна читаться.
-  return revisionCached(payload, `roadmap-content-v2-${roadmapId}`, req, async (internalReq) => {
+  // Предыдущая версия кеша не различала обязательные и дополнительные курсы.
+  return revisionCached(payload, `roadmap-content-v3-${roadmapId}`, req, async (internalReq) => {
     const [nodes, edges] = await Promise.all([
       collectAllPages(({ page, limit }) => payload.find({ collection: 'roadmap-nodes', where: { roadmap: { equals: roadmapId } }, select: { nodeId: true, nodeType: true, course: true, guides: true, bootcamps: true, sharedCourses: true, label: true, positionX: true, positionY: true, bullets: true, icon: true, description: true, stage: true, color: true, order: true, roadmap: true }, depth: 0, sort: ['order', 'id'], page, limit, overrideAccess: true, req: internalReq }), { label: 'темы карты' }),
       collectAllPages(({ page, limit }) => payload.find({ collection: 'roadmap-edges', where: { roadmap: { equals: roadmapId } }, select: { edgeId: true, source: true, target: true, edgeType: true, animated: true, roadmap: true }, depth: 0, sort: 'id', page, limit, overrideAccess: true, req: internalReq }), { label: 'связи карты' }),
     ])
     const shared = [...new Set(nodes.flatMap(sharedCourseIds))]
-    const courses = await collectAllPages(({ page, limit }) => payload.find({ collection: 'courses', where: { and: [{ or: [{ roadmap: { equals: roadmapId } }, ...(shared.length ? [{ id: { in: shared } }] : [])] }, { isPublished: { equals: true } }, notBootcamp] }, select: { title: true, slug: true, estimatedHours: true, prerequisites: true, roadmapNode: true, order: true, isPublished: true, roadmap: true }, depth: 0, sort: ['order', 'id'], page, limit, overrideAccess: true, req: internalReq }), { label: 'курсы карты' })
+    const courses = await collectAllPages(({ page, limit }) => payload.find({ collection: 'courses', where: { and: [{ or: [{ roadmap: { equals: roadmapId } }, ...(shared.length ? [{ id: { in: shared } }] : [])] }, { isPublished: { equals: true } }, notBootcamp] }, select: { title: true, slug: true, estimatedHours: true, prerequisites: true, roadmapNode: true, order: true, isPublished: true, isOptional: true, roadmap: true }, depth: 0, sort: ['order', 'id'], page, limit, overrideAccess: true, req: internalReq }), { label: 'курсы карты' })
     return {
-      courses: courses.map(({ id, title, slug, estimatedHours, prerequisites, roadmapNode, order, isPublished, roadmap }) => ({ id, title, slug, estimatedHours, prerequisites, roadmapNode, order, isPublished, roadmap })),
+      courses: courses.map(({ id, title, slug, estimatedHours, prerequisites, roadmapNode, order, isPublished, isOptional, roadmap }) => ({ id, title, slug, estimatedHours, prerequisites, roadmapNode, order, isPublished, isOptional: isOptional === true, roadmap })),
       nodes: nodes.map(({ id, nodeId, nodeType, course, guides, bootcamps, sharedCourses, label, positionX, positionY, bullets, icon, description, stage, color, order, roadmap }) => ({ id, nodeId, nodeType, course, guides: relationIds(guides), bootcamps: relationIds(bootcamps), sharedCourses: sharedCourseIds({ nodeType, sharedCourses }), label, positionX, positionY, bullets, icon, description, stage, color, order, roadmap })),
       edges: edges.map(({ id, edgeId, source, target, edgeType, animated, roadmap }) => ({ id, edgeId, source, target, edgeType, animated, roadmap })),
     }

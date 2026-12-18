@@ -33,6 +33,7 @@ function courseDraft(course?: Course, defaultRoadmap?: number, defaultNode?: num
     order: (course?.order ?? 0).toString(),
     prerequisites: (course?.prerequisites ?? []).map((item) => typeof item === 'number' ? item : item.id),
     isPublished: course?.isPublished ?? false,
+    isOptional: course?.isOptional ?? false,
   }
 }
 
@@ -107,6 +108,15 @@ export function CourseForm({ course, roadmaps, nodes, courses, defaultRoadmap, d
           <input id="course-hours" type="number" min="0" max="1000000" step="any" className={inputClass} value={draft.estimatedHours} onChange={(event) => change('estimatedHours', event.target.value)} /></div>
         <div className="space-y-2"><label htmlFor="course-order" className="block text-sm font-medium">Порядок в роадмапе</label>
           <input id="course-order" type="number" required min="0" max="1000000" step="1" className={inputClass} value={draft.order} onChange={(event) => change('order', event.target.value)} /></div>
+      </div>
+      <div className="space-y-2">
+        <label className="flex items-center gap-3 text-sm font-medium">
+          <input type="checkbox" checked={draft.isOptional} aria-describedby="course-optional-help" onChange={(event) => change('isOptional', event.target.checked)} />
+          Необязательный курс
+        </label>
+        <p id="course-optional-help" className="text-sm text-muted-foreground">
+          Курс не влияет на прогресс и получение сертификата роадмапа. Доступ к курсу и прогресс внутри него сохраняются.
+        </p>
       </div>
       <details className="rounded-md border border-border p-3"><summary className="cursor-pointer text-sm font-medium">Курсы, которые нужно пройти заранее</summary>
         <div className="mt-3 max-h-72 space-y-2 overflow-auto">

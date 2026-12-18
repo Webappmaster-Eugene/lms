@@ -57,7 +57,7 @@ export default async function DashboardPage() {
       sort: ['order', 'id'],
       limit: DASHBOARD_COURSES,
       depth: 0,
-      select: { title: true, slug: true, estimatedHours: true, isBootcamp: true },
+      select: { title: true, slug: true, estimatedHours: true, isBootcamp: true, isOptional: true },
     }),
     collectAllPages(
       ({ page, limit }) =>
@@ -158,7 +158,7 @@ export default async function DashboardPage() {
             overrideAccess: false,
             req,
             where: { and: [{ id: { in: recentIds }, isPublished: { equals: true } }, assignedCourses] },
-            select: { title: true, slug: true, estimatedHours: true, isBootcamp: true },
+            select: { title: true, slug: true, estimatedHours: true, isBootcamp: true, isOptional: true },
             depth: 0,
             limit: recentIds.length,
           })
@@ -183,6 +183,7 @@ export default async function DashboardPage() {
       // Дашборд показывает всё, что ученик проходит, но буткемп открывается в своём разделе.
       href: coursePath(course),
       isBootcamp: course.isBootcamp === true,
+      isOptional: course.isOptional === true,
       estimatedHours: policy.catalogVisibility === 'catalog' ? course.estimatedHours : null,
       totalLessons,
       completedCount,
@@ -307,6 +308,7 @@ export default async function DashboardPage() {
                       {course.title}
                     </h3>
                     <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      {course.isOptional && <span>Необязательный курс</span>}
                       <span>{pluralize(course.totalLessons, 'урок', 'урока', 'уроков')}</span>
                       {course.estimatedHours ? (
                         <span className="flex items-center gap-0.5">

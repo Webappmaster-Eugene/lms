@@ -111,7 +111,7 @@ async function checkCourseCompletion(
       ? (course.roadmap as Record<string, unknown>)?.id
       : course.roadmap
     // Курс завершает только свою карту: в программу карт, где он стоит дополнительным, он не входит.
-    if (!rawRoadmapId) return
+    if (!rawRoadmapId || course.isOptional) return
     const roadmapId = String(rawRoadmapId)
 
     // Historical bonuses do not prove completion after new lessons are published.

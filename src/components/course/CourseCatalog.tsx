@@ -17,6 +17,7 @@ export type CatalogCourse = {
   slug: string
   estimatedHours: number | null | undefined
   roadmapTitle: string | null
+  isOptional?: boolean
   /** Другие роадмапы, чьи темы показывают курс как свой: фильтр находит его и там. */
   sharedRoadmapTitles?: string[]
   totalLessons: number
@@ -177,6 +178,7 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
                   {course.title}
                 </h3>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  {course.isOptional && <span>Необязательный курс</span>}
                   {course.roadmapTitle && (
                     <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{course.roadmapTitle}</span>
                   )}

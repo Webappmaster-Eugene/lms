@@ -38,7 +38,7 @@ export async function isCourseCompleted(req: PayloadRequest, userId: number, cou
 /**
  * Программа роадмапа - только его собственные опубликованные курсы. Курсы других карт в его темах
  * (`sharedCourses`) в неё не входят: назначение карты их не открывает, и сертификат стал бы
- * недостижимым (решение владельца 13.11.2026). Курс «только по назначению» не входит по той же причине.
+ * недостижимым (решение владельца 13.11.2026). Необязательные курсы и курсы «только по назначению» также исключены.
  */
 export async function isRoadmapCompleted(req: PayloadRequest, userId: number, roadmapId: string): Promise<boolean> {
   const courses = await collectAllPages(({ page, limit }) => req.payload.find({
@@ -47,6 +47,7 @@ export async function isRoadmapCompleted(req: PayloadRequest, userId: number, ro
     where: { and: [
       { roadmap: { equals: roadmapId } },
       { isPublished: { equals: true } },
+      { or: [{ isOptional: { equals: false } }, { isOptional: { exists: false } }] },
       { or: [{ assignedOnly: { equals: false } }, { assignedOnly: { exists: false } }] },
     ] },
   }), { label: `полная программа роадмапа ${roadmapId}` })

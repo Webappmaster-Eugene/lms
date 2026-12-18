@@ -18,6 +18,7 @@ export type NodeCourse = {
   totalLessons: number
   completedCount: number
   prerequisitesMet: boolean
+  isOptional?: boolean | null
 }
 
 export type NodeStatus = 'locked' | 'available' | 'in-progress' | 'completed'
@@ -74,18 +75,19 @@ export function summarizeNode(
   // Курс может попасть в тему двумя путями: привязан к ней и выбран как курс другого роадмапа.
   const courses = [...new Map([...(primary ? [primary] : []), ...attached].map((c) => [c.id, c])).values()]
 
-  const totalLessons = courses.reduce((sum, c) => sum + c.totalLessons, 0)
-  const completedLessons = courses.reduce((sum, c) => sum + c.completedCount, 0)
+  const required = courses.filter((course) => !course.isOptional)
+  const totalLessons = required.reduce((sum, c) => sum + c.totalLessons, 0)
+  const completedLessons = required.reduce((sum, c) => sum + c.completedCount, 0)
   const progressPercent = completionPercent(completedLessons, totalLessons)
 
   let status: NodeStatus = 'available'
   if (courses.length > 0) {
-    if (!courses.every((c) => c.prerequisitesMet)) status = 'locked'
+    if (!required.every((c) => c.prerequisitesMet)) status = 'locked'
     else if (totalLessons > 0 && completedLessons === totalLessons) status = 'completed'
     else if (completedLessons > 0) status = 'in-progress'
   }
 
-  const comingSoon = !isCategory && totalLessons === 0 && extrasCount === 0
+  const comingSoon = !isCategory && extrasCount === 0 && !courses.some((course) => course.totalLessons > 0)
   if (comingSoon) status = 'locked'
 
   return { courses, totalLessons, completedLessons, progressPercent, status, comingSoon }

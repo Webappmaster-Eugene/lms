@@ -100,3 +100,14 @@ describe('аналитика курсов и роадмапов', () => {
     expect((await GET(request('course=999999999'))).status).toBe(404)
   })
 })
+
+it('отчёт по карте исключает необязательные уроки, но сохраняет их в разрезе курсов', async () => {
+  const other = await createCourseTree(payload, { lessons: 1 })
+  const extra = await payload.create({ collection: 'courses', data: { title: uid('Дополнение'), slug: uid('extra-course'), roadmap: other.roadmap.id, isPublished: true, isOptional: true } })
+  const lesson = await payload.create({ collection: 'lessons', data: { title: uid('Дополнение'), slug: uid('extra-lesson'), course: extra.id, isPublished: true } })
+  await grant(idle, 'roadmaps', other.roadmap.id)
+  await complete(idle, lesson.id)
+  const data = await overview(`roadmap=${other.roadmap.id}`)
+  expect(data.roadmaps.find((item) => item.id === other.roadmap.id)).toMatchObject({ courses: 1, lessons: 1, started: 0, completed: 0 })
+  expect(data.courses.find((item) => item.id === extra.id)).toMatchObject({ lessons: 1, started: 1, completed: 1 })
+})

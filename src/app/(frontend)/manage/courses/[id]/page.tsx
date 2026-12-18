@@ -52,6 +52,7 @@ export default async function CourseProgramPage({ params, searchParams }: { para
       <SavedNotice text={savedNoticeFromQuery('courses', query.saved)} />
       <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
         <PublicationStatus published={course.isPublished === true} />
+        {course.isOptional && <span>Необязательный курс</span>}
         <span>Разделов: {sections.length}</span><span>Уроков: {lessons.length}</span>
       </div>
 

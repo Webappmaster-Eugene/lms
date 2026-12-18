@@ -233,7 +233,7 @@ function validateBlocks(value: unknown, existing: unknown): void {
 
 const COMMON = ['title', 'slug', 'description', 'order', 'isPublished']
 const FIELDS = {
-  courses: [...COMMON, 'roadmap', 'roadmapNode', 'coverImage', 'estimatedHours', 'prerequisites'],
+  courses: [...COMMON, 'roadmap', 'roadmapNode', 'coverImage', 'estimatedHours', 'prerequisites', 'isOptional'],
   sections: [...COMMON, 'course'],
   lessons: [...COMMON, 'course', 'section', 'estimatedMinutes', 'content'],
 }
@@ -276,6 +276,7 @@ export function validateContentInput(collection: ContentCollection, input: unkno
     }
   }
   if (data.isPublished !== undefined && typeof data.isPublished !== 'boolean') throw new ContentError('Публикация: требуется boolean')
+  if (data.isOptional !== undefined && typeof data.isOptional !== 'boolean') throw new ContentError('Укажите, обязателен ли курс для прохождения роадмапа')
   if (data.prerequisites !== undefined) {
     if (data.prerequisites !== null && (!Array.isArray(data.prerequisites) || data.prerequisites.length > 100)) throw new ContentError('Не более 100 курсов-пререквизитов')
     if (Array.isArray(data.prerequisites)) for (const id of data.prerequisites) contentId(id, 'Пререквизит')

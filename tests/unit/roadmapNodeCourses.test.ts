@@ -144,3 +144,24 @@ describe('тема следующего шага', () => {
     expect(nextStepTopicId(topics, { id: '12', nodeId: null })).toBeNull()
   })
 })
+
+describe('необязательные курсы в теме', () => {
+  const extra = course({ id: 'extra', isOptional: true, completedCount: 6, prerequisitesMet: false })
+
+  it('показывает все курсы, но считает только обязательные, даже если основной отмечен дополнительным', () => {
+    const required = course({ id: 'core', totalLessons: 4, completedCount: 4 })
+    const summary = summarizeNode(extra, [required, extra])
+    expect(summary.courses).toEqual([extra, required])
+    expect(summary).toMatchObject({ status: 'completed', totalLessons: 4, completedLessons: 4, progressPercent: 100 })
+  })
+
+  it('частично пройденный дополнительный курс не начинает тему', () => {
+    const summary = summarizeNode(course({ id: 'core', isOptional: null }), [extra])
+    expect(summary).toMatchObject({ status: 'available', totalLessons: 10, completedLessons: 0, progressPercent: 0 })
+  })
+
+  it('тема только с дополнительным курсом доступна и не завершается при нулевом знаменателе', () => {
+    const summary = summarizeNode(null, [{ ...extra, completedCount: 10 }])
+    expect(summary).toMatchObject({ status: 'available', totalLessons: 0, completedLessons: 0, progressPercent: 0, comingSoon: false })
+  })
+})

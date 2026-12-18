@@ -108,7 +108,7 @@ async function RoadmapBody({ roadmap, payload, user, req, access }: Awaited<Retu
   const visibleCourses = content.courses.filter((course) => course.isPublished && access.canBrowseCourse(course.id) && (resolveRelationId(course.roadmap) === String(roadmap.id) || visibleSharedCourses.has(course.id)))
     .sort((first, second) => rankCourse(first) - rankCourse(second) || (first.order ?? 0) - (second.order ?? 0) || first.id - second.id)
   const courseIds = visibleCourses.map((c) => String(c.id))
-  const ownCourseIds = new Set(visibleCourses.filter((course) => resolveRelationId(course.roadmap) === String(roadmap.id)).map((course) => String(course.id)))
+  const ownCourseIds = new Set(visibleCourses.filter((course) => !course.isOptional && resolveRelationId(course.roadmap) === String(roadmap.id)).map((course) => String(course.id)))
 
   const [loadedLessonDocs, sectionDocs, progressDocs, extrasByNode] = await Promise.all([
     courseIds.length > 0
@@ -212,49 +212,36 @@ async function RoadmapBody({ roadmap, payload, user, req, access }: Awaited<Retu
     const completedCount = courseLessonIds.filter((id) => completedLessonIds.has(id)).length
     const isCompleted = totalLessons > 0 && completedCount === totalLessons
 
-    // Пререквизиты: проверяем по тем же данным (без доп. запросов)
-    let prerequisitesMet = true
-    if (access.catalogVisibility !== 'assigned' && course.prerequisites && Array.isArray(course.prerequisites)) {
-      for (const prereq of course.prerequisites) {
-        const prereqId = String(typeof prereq === 'object' ? prereq.id : prereq)
-        const prereqLessonIds = lessonsByCourse.get(prereqId) ?? []
-        if (prereqLessonIds.length > 0) {
-          const prereqCompleted = prereqLessonIds.every((id) => completedLessonIds.has(id))
-          if (!prereqCompleted) {
-            prerequisitesMet = false
-            break
-          }
-        }
-      }
-    }
-
+    // Необязательный курс не должен мешать переходу к следующему шагу программы.
     const prerequisites = (access.catalogVisibility === 'assigned' ? [] : course.prerequisites ?? []).flatMap((p) => {
       const prerequisite = visibleCourses.find((candidate) => String(candidate.id) === resolveRelationId(p))
-      return prerequisite ? [{ id: String(prerequisite.id), title: prerequisite.title }] : []
+      return prerequisite && !prerequisite.isOptional ? [{ id: String(prerequisite.id), title: prerequisite.title }] : []
     })
+    const blockedBy = blockingPrerequisites(prerequisites, isCourseComplete)
 
     return {
       id: cId,
+      isOptional: course.isOptional === true,
       title: course.title,
       slug: course.slug,
       estimatedHours: access.catalogVisibility === 'catalog' ? course.estimatedHours : null,
       nextLesson: nextLesson((orderedLessons.get(cId) ?? []).filter((lesson) => accessibleLessons.has(lesson.id)), completedLessonIds),
       accessAllowed: access.canAccessCourse(course.id),
       accessibleLessons: courseLessonIds.filter((id) => accessibleLessons.has(id)).length,
-      blockedBy: prerequisitesMet ? [] : blockingPrerequisites(prerequisites, isCourseComplete),
+      blockedBy,
       nodeId: resolveRelationId(course.roadmapNode),
       totalLessons,
       completedCount,
       isCompleted,
-      prerequisitesMet,
+      prerequisitesMet: blockedBy.length === 0,
       progressPercent: completionPercent(completedCount, totalLessons),
     }
   })
 
   // Итого
   const totalLessons = coursesWithProgress.reduce((s, c) => s + c.totalLessons, 0)
-  // Процент и «Все курсы пройдены» - только по своим курсам карты, как бонус и сертификат:
-  // курсы других карт в её темах в программу не входят.
+  // В счётчике видны все доступные материалы. Процент учитывает только обязательные курсы этой карты.
+  const hasOptional = coursesWithProgress.some((course) => course.isOptional)
   const ownCourses = coursesWithProgress.filter((course) => ownCourseIds.has(course.id))
   const ownLessons = ownCourses.reduce((s, c) => s + c.totalLessons, 0)
   const ownCompleted = ownCourses.reduce((s, c) => s + c.completedCount, 0)
@@ -318,23 +305,28 @@ async function RoadmapBody({ roadmap, payload, user, req, access }: Awaited<Retu
           )}
         </div>
 
-        <div className="mt-4 max-w-md">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">{access.catalogVisibility === 'assigned' ? 'Прогресс назначенного обучения' : 'Общий прогресс'}</span>
-            <span className="font-medium text-foreground">{formatPercent(overallPercent)}</span>
+        {hasOptional && ownLessons === 0 ? (
+          <p className="mt-4 text-sm text-muted-foreground">Нет обязательных уроков для расчёта прогресса.</p>
+        ) : (
+          <div className="mt-4 max-w-md">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">{hasOptional ? 'Прогресс обязательной программы' : access.catalogVisibility === 'assigned' ? 'Прогресс назначенного обучения' : 'Общий прогресс'}</span>
+              <span className="font-medium text-foreground">{formatPercent(overallPercent)}</span>
+            </div>
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary">
+              <div
+                className="h-full rounded-full bg-primary transition-all duration-500"
+                style={progressBarStyle(overallPercent)}
+              />
+            </div>
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary">
-            <div
-              className="h-full rounded-full bg-primary transition-all duration-500"
-              style={progressBarStyle(overallPercent)}
-            />
-          </div>
-        </div>
+        )}
       </div>
 
       <NextStepCard
         nextStep={nextStep}
         allDone={allDone}
+        hasOptional={hasOptional}
         assignedOnly={access.catalogVisibility === 'assigned'}
       />
 
@@ -356,6 +348,7 @@ async function RoadmapBody({ roadmap, payload, user, req, access }: Awaited<Retu
 }
 
 type CourseWithProgress = {
+  isOptional: boolean
   id: string
   title: string
   slug: string
@@ -379,6 +372,7 @@ function toNodeCourse(course: CourseWithProgress): NodeCourse {
     title: course.title,
     totalLessons: course.totalLessons,
     completedLessons: course.completedCount,
+    isOptional: course.isOptional,
     nextLesson: course.nextLesson,
     blockedBy: course.blockedBy,
     accessAllowed: course.accessAllowed,
@@ -386,13 +380,13 @@ function toNodeCourse(course: CourseWithProgress): NodeCourse {
   }
 }
 
-function NextStepCard({ nextStep, allDone, assignedOnly = false }: { nextStep: CourseWithProgress | null; allDone: boolean; assignedOnly?: boolean }) {
+function NextStepCard({ nextStep, allDone, hasOptional, assignedOnly }: { nextStep: CourseWithProgress | null; allDone: boolean; hasOptional: boolean; assignedOnly: boolean }) {
   if (allDone) {
     return (
       <div className="flex items-center gap-3 rounded-xl border border-success/40 bg-success/10 p-4">
         <PartyPopper className="h-6 w-6 shrink-0 text-success" aria-hidden="true" />
         <p className="text-sm text-foreground">
-          {assignedOnly ? 'Все назначенные уроки пройдены. Ваши сертификаты - в разделе ' : 'Все курсы роадмапа пройдены. Сертификаты - в разделе '}
+          {hasOptional ? 'Обязательная программа пройдена. Ваши сертификаты в разделе ' : assignedOnly ? 'Все назначенные уроки пройдены. Ваши сертификаты - в разделе ' : 'Все курсы роадмапа пройдены. Сертификаты - в разделе '}
           <Link href="/certificates" className="font-medium underline underline-offset-2">
             «Сертификаты»
           </Link>
@@ -485,13 +479,13 @@ function buildGraphData(
     const { linkedCourse, extras, summary } = summaries[index]
     const { courses: nodeCourses, totalLessons, completedLessons, progressPercent, comingSoon } = summary
     const fullCourses = nodeCourses.flatMap((c) => courseMap.get(c.id) ?? [])
-    // Прогресс и статус темы с уроками — только по курсам. Тема без уроков открыта, если открыт
-    // хоть один её гайд или буткемп.
-    const extrasOnly = n.nodeType !== 'category' && !comingSoon && totalLessons === 0
-    const status = extrasOnly ? (extras.some((extra) => extra.accessAllowed) ? 'available' : 'locked')
-      : comingSoon || (fullCourses.length > 0 && !fullCourses.some((course) => course.accessAllowed)) ? 'locked'
-        : totalLessons > 0 && completedLessons === totalLessons && fullCourses.every((course) => course.accessibleLessons === course.totalLessons) ? 'completed'
-          : completedLessons > 0 ? 'in-progress' : 'available'
+    // У темы только с дополнительными материалами нет обязательного прогресса, но её можно открыть.
+    const accessible = fullCourses.some((course) => course.accessAllowed) ||
+      (totalLessons === 0 && extras.some((extra) => extra.accessAllowed))
+    const requiredOpen = fullCourses.every((course) => course.isOptional || course.accessibleLessons === course.totalLessons)
+    const status = comingSoon || (n.nodeType !== 'category' && !accessible) ? 'locked'
+      : totalLessons > 0 && completedLessons === totalLessons && requiredOpen ? 'completed'
+        : completedLessons > 0 ? 'in-progress' : 'available'
     if (n.nodeType !== 'category') for (const c of fullCourses) placedCourseIds.add(c.id)
 
     const bullets = Array.isArray(n.bullets)

@@ -61,6 +61,7 @@ export function nextLesson(ordered: LessonRef[], completed: Set<string>): Lesson
 }
 
 export type StepCourse = {
+  isOptional?: boolean | null
   id: string
   totalLessons: number
   completedCount: number
@@ -75,14 +76,14 @@ export type StepCourse = {
  */
 export function pickNextStep<T extends StepCourse>(courses: T[]): T | null {
   const open = courses.filter(
-    (c) => c.prerequisitesMet && c.totalLessons > 0 && c.completedCount < c.totalLessons && c.nextLesson,
+    (c) => !c.isOptional && c.prerequisitesMet && c.totalLessons > 0 && c.completedCount < c.totalLessons && c.nextLesson,
   )
   return open.find((c) => c.completedCount > 0) ?? open[0] ?? null
 }
 
 /** Карта следует учебной последовательности, даже если позже уже начат другой курс. */
 export function pickSequentialNextStep<T extends StepCourse>(courses: T[]): T | null {
-  return courses.find((course) => course.prerequisitesMet && course.totalLessons > 0
+  return courses.find((course) => !course.isOptional && course.prerequisitesMet && course.totalLessons > 0
     && course.completedCount < course.totalLessons && course.nextLesson) ?? null
 }
 

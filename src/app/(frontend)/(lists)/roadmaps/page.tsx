@@ -49,7 +49,7 @@ export default async function RoadmapsPage() {
               overrideAccess: false,
               req,
               where: { and: [{ roadmap: { in: roadmapIds }, isPublished: { equals: true } }, notBootcamp] },
-              select: { roadmap: true },
+              select: { roadmap: true, isOptional: true },
               depth: 0,
               sort: 'id',
               page,
@@ -100,18 +100,22 @@ export default async function RoadmapsPage() {
   ])
 
   const completed = new Set(progressDocs.map((p) => relationId(p.lesson)))
-  const homeRoadmap = new Map(courseDocs.map((c) => [c.id, relationId(c.roadmap)]))
+  const homeRoadmap = new Map(courseDocs.filter((c) => !c.isOptional).map((c) => [c.id, relationId(c.roadmap)]))
   // Число курсов и уроков - всё, что видно на карте. Процент и статус - только по своим курсам карты,
   // как бонус и сертификат: курсы других карт в её темах в программу не входят.
-  const stats = new Map<number, { courses: number; lessons: number; ownLessons: number; ownDone: number }>()
+  const stats = new Map<number, { hasOptional: boolean; courses: number; lessons: number; ownLessons: number; ownDone: number }>()
   const statsFor = (id: number) => {
-    const current = stats.get(id) ?? { courses: 0, lessons: 0, ownLessons: 0, ownDone: 0 }
+    const current = stats.get(id) ?? { hasOptional: false, courses: 0, lessons: 0, ownLessons: 0, ownDone: 0 }
     stats.set(id, current)
     return current
   }
   for (const course of courseDocs) {
     if (!access.canBrowseCourse(course.id)) continue
-    for (const roadmapId of roadmapsOfCourse.get(course.id) ?? []) statsFor(roadmapId).courses += 1
+    for (const roadmapId of roadmapsOfCourse.get(course.id) ?? []) {
+      const entry = statsFor(roadmapId)
+      entry.courses += 1
+      if (course.isOptional) entry.hasOptional = true
+    }
   }
   for (const lesson of lessonDocs) {
     if (!access.canBrowseLessonMetadata(lesson)) continue
@@ -136,9 +140,9 @@ export default async function RoadmapsPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {roadmapDocs.filter((roadmap) => access.canBrowseRoadmap(roadmap.id)).map((roadmap) => {
-          const { courses = 0, lessons = 0, ownLessons = 0, ownDone = 0 } = stats.get(roadmap.id) ?? {}
+          const { hasOptional, courses = 0, lessons = 0, ownLessons = 0, ownDone = 0 } = stats.get(roadmap.id) ?? {}
           const percent = completionPercent(ownDone, ownLessons)
-          const status = ownDone === 0 ? 'Не начат' : ownDone === ownLessons ? 'Пройден' : 'В процессе'
+          const status = hasOptional && ownLessons === 0 ? 'Нет обязательных уроков' : ownDone === 0 ? 'Не начат' : ownDone === ownLessons ? 'Пройден' : 'В процессе'
           const description = lexicalPlainText(roadmap.description)
           return (
             <Link
@@ -160,20 +164,23 @@ export default async function RoadmapsPage() {
                 </div>
               </div>
               {description && <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-muted-foreground">{description}</p>}
-              <div className="mt-4 flex items-center gap-3">
-                <div
-                  className="h-2 flex-1 overflow-hidden rounded-full bg-secondary"
-                  role="progressbar"
-                  aria-valuenow={Math.round(percent)}
-                  aria-valuetext={formatPercent(percent)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={`Прогресс роадмапа «${roadmap.title}»`}
-                >
-                  <div className="h-full rounded-full bg-primary" style={progressBarStyle(percent)} />
+              {hasOptional && ownLessons > 0 && <p className="mt-3 text-xs text-muted-foreground">В обязательной программе {pluralize(ownLessons, 'урок', 'урока', 'уроков')}</p>}
+              {(!hasOptional || ownLessons > 0) && (
+                <div className="mt-4 flex items-center gap-3">
+                  <div
+                    className="h-2 flex-1 overflow-hidden rounded-full bg-secondary"
+                    role="progressbar"
+                    aria-valuenow={Math.round(percent)}
+                    aria-valuetext={formatPercent(percent)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`Прогресс роадмапа «${roadmap.title}»`}
+                  >
+                    <div className="h-full rounded-full bg-primary" style={progressBarStyle(percent)} />
+                  </div>
+                  <span className="text-sm font-medium text-foreground">{formatPercent(percent)}</span>
                 </div>
-                <span className="text-sm font-medium text-foreground">{formatPercent(percent)}</span>
-              </div>
+              )}
             </Link>
           )
         })}

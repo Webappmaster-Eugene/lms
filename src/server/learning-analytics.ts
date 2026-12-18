@@ -158,7 +158,7 @@ export async function studentsOverview(payload: Payload, req: PayloadRequest, qu
   return { period: query.period, filter: query.filter, counts, docs: filtered.slice(start, start + PAGE_SIZE), page: query.page, hasNextPage: start + PAGE_SIZE < filtered.length, totalDocs: filtered.length }
 }
 
-type CourseMeta = { id: number; title: string; slug: string; roadmap: unknown; isBootcamp?: boolean | null }
+type CourseMeta = { id: number; title: string; slug: string; roadmap: unknown; isOptional?: boolean | null; isBootcamp?: boolean | null }
 
 /**
  * Обучение одного ученика для карточки: роадмапы и курсы с прогрессом по опубликованной программе
@@ -177,7 +177,7 @@ export async function studentLearning(payload: Payload, req: PayloadRequest, use
   const started = new Set(startedRows.map((item) => Number(item.course_id)))
   const courseIds = [...new Set([...accessible, ...started])]
   const [courses, lessons, done, perCourse, weeks] = await Promise.all([
-    courseIds.length ? collectAllPages(({ page, limit }) => payload.find({ collection: 'courses', where: { id: { in: courseIds } }, select: { title: true, slug: true, roadmap: true, isBootcamp: true }, depth: 0, sort: 'id', page, limit, overrideAccess: true, req }), { label: 'курсы ученика для аналитики' }) as Promise<CourseMeta[]> : Promise.resolve([] as CourseMeta[]),
+    courseIds.length ? collectAllPages(({ page, limit }) => payload.find({ collection: 'courses', where: { id: { in: courseIds } }, select: { title: true, slug: true, roadmap: true, isBootcamp: true, isOptional: true }, depth: 0, sort: 'id', page, limit, overrideAccess: true, req }), { label: 'курсы ученика для аналитики' }) as Promise<CourseMeta[]> : Promise.resolve([] as CourseMeta[]),
     loadPublishedProgrammeLessons(req, courseIds),
     db(payload).execute(sql`select lesson_id from user_progress where user_id = ${userId} and is_completed`).then((result) => rowsOf<{ lesson_id: number }>(result)),
     db(payload).execute(sql`
@@ -216,10 +216,11 @@ export async function studentLearning(payload: Payload, req: PayloadRequest, use
       stoppedAt: stat?.stopped_slug ? { title: stat.stopped_title ?? stat.stopped_slug, href: `/lessons/${stat.stopped_slug}` } : null,
     }
   }).sort((left, right) => (right.lastActivityAt ?? '').localeCompare(left.lastActivityAt ?? ''))
-  const roadmapIds = [...new Set(courses.filter((course) => accessible.has(course.id)).flatMap((course) => Number(relationKey(course.roadmap)) || []))]
+  const requiredCourses = courses.filter((course) => accessible.has(course.id) && !course.isOptional)
+  const roadmapIds = [...new Set(requiredCourses.flatMap((course) => Number(relationKey(course.roadmap)) || []))]
   const roadmaps = roadmapIds.length ? (await payload.find({ collection: 'roadmaps', where: { id: { in: roadmapIds } }, select: { title: true, slug: true }, depth: 0, limit: roadmapIds.length, overrideAccess: true, req })).docs : []
   const roadmapList: RoadmapLearning[] = roadmaps.map((roadmap) => {
-    const own = courses.filter((course) => accessible.has(course.id) && Number(relationKey(course.roadmap)) === roadmap.id)
+    const own = requiredCourses.filter((course) => Number(relationKey(course.roadmap)) === roadmap.id)
     return {
       id: roadmap.id, title: roadmap.title, href: `/roadmaps/${roadmap.slug}`, courses: own.length,
       started: own.filter((course) => started.has(course.id)).length,

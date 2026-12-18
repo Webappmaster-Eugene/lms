@@ -485,6 +485,10 @@ export interface Course {
   order?: number | null;
   isPublished?: boolean | null;
   /**
+   * Курс не влияет на прогресс и получение сертификата роадмапа. Доступ к курсу и прогресс внутри него сохраняются.
+   */
+  isOptional?: boolean | null;
+  /**
    * Открывается только назначением на курс, его тему, раздел или урок. Режим «все опубликованные курсы» и доступ ко всей карте его не открывают, каталог не показывает.
    */
   assignedOnly?: boolean | null;
@@ -3077,6 +3081,7 @@ export interface CoursesSelect<T extends boolean = true> {
   roadmapNode?: T;
   order?: T;
   isPublished?: T;
+  isOptional?: T;
   assignedOnly?: T;
   isBootcamp?: T;
   estimatedHours?: T;

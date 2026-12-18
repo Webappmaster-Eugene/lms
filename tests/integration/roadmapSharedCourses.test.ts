@@ -299,3 +299,37 @@ describe('курс своей карты дополнительным в дру�
     expect(await roadmapCertificates(learner)).toEqual([String(tree.roadmap.id)])
   })
 })
+
+describe('необязательные курсы', () => {
+  it('назначение карты открывает дополнительный курс, но сертификат и бонус выдаются сразу после обязательного', async () => {
+    const map = await createCourseTree(payload, { lessons: 1 })
+    const extra = await payload.create({ collection: 'courses', data: { title: uid('Практика'), slug: uid('extra-course'), roadmap: map.roadmap.id, isPublished: true } })
+    const lesson = await payload.create({ collection: 'lessons', data: { title: uid('Практикум'), slug: uid('extra-lesson'), course: extra.id, isPublished: true } })
+    const learner = await createStudent(payload, { learningAccessMode: 'assigned' })
+    await assign(learner, 'roadmaps', map.roadmap.id)
+    const flag = async () => (await getRoadmapContent(payload, map.roadmap.id)).courses.find((course) => course.id === extra.id)?.isOptional
+    expect(await flag()).toBe(false)
+    await payload.update({ collection: 'courses', id: extra.id, data: { isOptional: true } })
+    expect(await flag()).toBe(true)
+    const access = await getLearningAccess(payload, learner, await createLocalReq({ user: learner }, payload))
+    expect(access.canAccessCourse(extra.id)).toBe(true)
+
+    await finish(learner, map.lessons[0].id)
+    expect(await roadmapBonuses(learner)).toEqual([String(map.roadmap.id)])
+    expect(await roadmapCertificates(learner)).toEqual([String(map.roadmap.id)])
+    await finish(learner, lesson.id)
+    expect(await roadmapBonuses(learner)).toEqual([String(map.roadmap.id)])
+    expect(await roadmapCertificates(learner)).toEqual([String(map.roadmap.id)])
+    const certificates = await payload.find({ collection: 'certificates', where: { user: { equals: learner.id }, type: { equals: 'course' } } })
+    expect(certificates.docs.map((item) => item.relatedEntity)).toContain(String(extra.id))
+  })
+
+  it('один необязательный курс не даёт бонус и сертификат карты даже при полном прохождении', async () => {
+    const map = await createCourseTree(payload, { lessons: 1 })
+    await payload.update({ collection: 'courses', id: map.course.id, data: { isOptional: true } })
+    const learner = await createStudent(payload, { learningAccessMode: 'all' })
+    await finish(learner, map.lessons[0].id)
+    expect(await roadmapBonuses(learner)).toEqual([])
+    expect(await roadmapCertificates(learner)).toEqual([])
+  })
+})
