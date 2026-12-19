@@ -8,6 +8,7 @@ function read(relative: string): string {
 
 const COMPLETION = read('../../src/components/lesson/CompletionButton.tsx')
 const NOTES = read('../../src/components/lesson/LessonNotes.tsx')
+const FEEDBACK = read('../../src/components/lesson/LessonFeedback.tsx')
 const COMMENTS = read('../../src/components/lesson/LessonComments.tsx')
 const PLAYER = read('../../src/components/lesson/VideoPlayer.tsx')
 const TS_PLAYER = read('../../src/components/lesson/TransportStreamPlayer.tsx')
@@ -37,6 +38,7 @@ describe('id урока уходит на сервер числом', () => {
   it.each([
     ['CompletionButton', COMPLETION],
     ['LessonNotes', NOTES],
+    ['LessonFeedback', FEEDBACK],
     ['LessonComments', COMMENTS],
   ])('%s принимает lessonId числом', (_name, source) => {
     expect(source).toMatch(/lessonId: number/)
@@ -45,7 +47,7 @@ describe('id урока уходит на сервер числом', () => {
 
   it('страница урока передаёт id без приведения к строке', () => {
     expect(LESSON_PAGE).not.toContain('lessonId={String(')
-    expect(LESSON_PAGE.match(/lessonId=\{lesson\.id\}/g) ?? []).toHaveLength(4)
+    expect(LESSON_PAGE.match(/lessonId=\{lesson\.id\}/g) ?? []).toHaveLength(5)
   })
 })
 

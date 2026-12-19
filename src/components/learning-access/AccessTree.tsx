@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AssignmentRule } from './contracts'
 import { result } from './request'
 import { apiFetch } from '@/lib/http-client'
-import { evaluateAccess, isOrdinaryCourse, isSpecialRule, toggleAccess, type AccessCatalog, type AccessMode, type AccessState, type CatalogCourse, type CatalogLesson, type CatalogRoadmap, type CatalogSection, type TreeTarget } from '@/lib/learning-access-edit'
+import { evaluateAccess, isOrdinaryCourse, isSpecialRule, toggleAccess, uncoveredTopics, type AccessCatalog, type AccessMode, type AccessState, type CatalogCourse, type CatalogLesson, type CatalogRoadmap, type CatalogSection, type TreeTarget } from '@/lib/learning-access-edit'
 
 const endpoint = '/api/manage/learning-access'
 const stateNames: Record<AccessState, string> = { full: 'Открыт', partial: 'Частично', closed: 'Закрыт' }
@@ -37,6 +37,7 @@ export function AccessTree({ rules, mode, knownLessons, disabled, onChange }: Pr
   const [catalogError, setCatalogError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [search, setSearch] = useState('')
+  const searchField = useRef<HTMLInputElement>(null)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [courseLessons, setCourseLessons] = useState<ReadonlyMap<number, CatalogLesson[]>>(new Map())
   const [lessonErrors, setLessonErrors] = useState<ReadonlyMap<number, string>>(new Map())
@@ -58,6 +59,7 @@ export function AccessTree({ rules, mode, knownLessons, disabled, onChange }: Pr
     return [...known.values()]
   }, [knownLessons, courseLessons])
   const evaluator = useMemo(() => catalog ? evaluateAccess({ catalog, lessons, rules, mode }) : null, [catalog, lessons, rules, mode])
+  const gaps = useMemo(() => catalog && evaluator ? uncoveredTopics(catalog, evaluator) : [], [catalog, evaluator])
 
   if (catalogError) return <section className="access-tree" aria-label="Дерево доступа"><div role="alert" className="learning-access__error"><p>{catalogError}</p><button type="button" onClick={() => { setCatalogError(''); setAttempt(attempt + 1) }}>Загрузить снова</button></div></section>
   if (!catalog || !evaluator) return <section className="access-tree" aria-label="Дерево доступа"><Skeleton label="Загружаем каталог…" /></section>
@@ -164,8 +166,19 @@ export function AccessTree({ rules, mode, knownLessons, disabled, onChange }: Pr
   return <section className="access-tree" aria-label="Дерево доступа">
     <h2>Что открыть ученику</h2>
     <p>Отметьте роадмап целиком, отдельные курсы, разделы или уроки. Снятая отметка внутри открытого материала становится исключением. Изменения вступают в силу после сохранения.</p>
-    <label>Поиск по роадмапам и курсам<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Например, React или System Design" /></label>
+    <label>Поиск по роадмапам и курсам<input ref={searchField} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Например, React или System Design" /></label>
     <p className="access-tree__summary">Открыто обычных курсов: {openCount} из {ordinary.length}</p>
+    {gaps.length > 0 && <details className="access-tree__gaps">
+      <summary>Темы без доступных курсов ({gaps.length})</summary>
+      <p>Роадмап открывает только свои обычные курсы. Если ученику нужен курс из другой карты, найдите его и отметьте целиком.</p>
+      <ul>{gaps.map((gap) => <li key={gap.id}>
+        <strong>{gap.roadmap} · {gap.label}</strong>
+        {gap.choices.map((choice) => <button key={choice.id} type="button" disabled={disabled}
+          onClick={() => { setSearch(choice.title); searchField.current?.focus() }}>
+          Найти «{choice.title}» в карте «{choice.roadmap}»
+        </button>)}
+      </li>)}</ul>
+    </details>}
     {message && <p role="alert" className="learning-access__error">{message}</p>}
     {pending && <div role="alert" className="learning-access__error"><p>Для этого действия придётся удалить правила со сроком, комментарием или темой с закрытым курсом:</p><ul>{pending.special.map((rule) => <li key={`${rule.target.relationTo}:${rule.target.value}`}>{rule.title ?? `Материал ${rule.target.value}`}</li>)}</ul><div className="access-tree__actions"><button type="button" disabled={disabled} onClick={() => apply(pending.target, pending.want, true)}>Удалить правила и продолжить</button><button type="button" onClick={() => setPending(null)}>Отмена</button></div></div>}
     <ul className="access-tree__root">{loadedCatalog.roadmaps.map(roadmapRow)}</ul>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildLearningAccess } from '@/lib/learning-access'
-import { evaluateAccess, sameRules, toggleAccess, type AccessCatalog, type AccessInput, type CatalogLesson, type TreeTarget } from '@/lib/learning-access-edit'
+import { evaluateAccess, sameRules, toggleAccess, uncoveredTopics, type AccessCatalog, type AccessInput, type CatalogLesson, type TreeTarget } from '@/lib/learning-access-edit'
 import { maximumLearningRules, type AssignmentRule } from '@/components/learning-access/contracts'
 import { passwordPolicyError } from '@/lib/profile'
 import { generateStudentPassword } from '@/server/student-password'
@@ -42,6 +42,28 @@ function changed(outcome: ReturnType<typeof toggleAccess>): AssignmentRule[] {
   return outcome.rules
 }
 const summary = (rules: AssignmentRule[]) => rules.map((item) => `${item.effect} ${item.target.relationTo}:${item.target.value}`)
+
+describe('темы открытой карты без доступных курсов', () => {
+  const assigned = rule('roadmaps', 2)
+  const find = (rules: AssignmentRule[], data = catalog) =>
+    uncoveredTopics(data, evaluateAccess({ ...input(rules), catalog: data }))
+
+  it('показывает только обычные опубликованные курсы и учитывает даты и доступ к части курса', () => {
+    const data = { ...catalog, nodes: catalog.nodes.map((node) => ({ ...node, sharedCourses: [11, 11, 13, 14, 15, 31] })) }
+    expect(find([], data)).toEqual([])
+    expect(find([assigned, rule('courses', 11, 'allow', { expiresAt: '2025-01-01' })], data))
+      .toEqual([{ id: 20, label: 'Общая тема', roadmap: 'Frontend', choices: [{ id: 11, title: 'Node.js', roadmap: 'Backend' }] }])
+    expect(find([assigned, rule('sections', 110)], data)).toEqual([])
+    expect(find([assigned, rule('roadmaps', 1)], data)).toEqual([])
+  })
+
+  it('пропускает категории и темы с доступным собственным курсом в обеих схемах связи', () => {
+    for (const patch of [{ nodeType: 'category' }, { course: 21 }, { sharedCourses: [21, 11] }]) {
+      expect(find([assigned], { ...catalog, nodes: catalog.nodes.map((node) => ({ ...node, ...patch })) })).toEqual([])
+    }
+    expect(find([assigned], { ...catalog, courses: catalog.courses.map((item) => item.id === 21 ? { ...item, roadmapNode: 20 } : item) })).toEqual([])
+  })
+})
 
 describe('состояния дерева берутся из политики доступа', () => {
   it('без правил всё закрыто, режим «все материалы» открывает обычные курсы, но не закрытые типы', () => {

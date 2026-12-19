@@ -71,6 +71,11 @@ export const VALID: Record<string, (ctx: FixtureContext) => Data> = {
   bookmarks: (ctx) => ({ user: ctx.studentId, lesson: ctx.lessonId }),
   // Гайд у каждой копии свой — его создаёт makeValid вместе с назначением владельцу.
   'guide-reads': (ctx) => ({ user: ctx.studentId }),
+  'platform-feedback': (ctx) => ({
+    user: ctx.studentId, satisfaction: 5, ease: 4, recommendation: 9,
+    obstacles: 'Не хватает времени', suggestions: 'Больше примеров',
+  }),
+  'lesson-feedback': (ctx) => ({ user: ctx.studentId, lesson: ctx.lessonId, helpful: 'yes', comment: 'Помог пример' }),
   comments: (ctx) => ({ user: ctx.studentId, lesson: ctx.lessonId, content: 'Комментарий' }),
   notifications: (ctx) => ({ user: ctx.studentId, title: 'Заголовок', message: 'Текст' }),
   'notification-preferences': (ctx) => ({ user: ctx.studentId, timezone: 'Europe/Moscow', reminderHour: 18 }),
@@ -138,7 +143,7 @@ export const VALID: Record<string, (ctx: FixtureContext) => Data> = {
 }
 
 /** Коллекции, где пользователь может владеть документом (поле user). */
-export const UNIQUE_PER_USER = new Set(['streaks', 'user-trainer-progress', 'learning-access-policies', 'notification-preferences'])
+export const UNIQUE_PER_USER = new Set(['streaks', 'platform-feedback', 'user-trainer-progress', 'learning-access-policies', 'notification-preferences'])
 
 export function tutoringPdf(name = uid('slides') + '.pdf', pages = 1) {
   const data = blankPDF(pages)
@@ -206,8 +211,8 @@ export async function makeValid(payload: Payload, slug: string, ctx: FixtureCont
     data.projectId = data.student
   }
   if (slug === 'tutoring-calendars') data.owner = (await createAdmin(payload)).id
-  // Закладка уникальна по паре «пользователь + урок» — каждой копии свой урок.
-  if (slug === 'bookmarks' || slug === 'lesson-learning-states') {
+  // Пара «пользователь + урок» уникальна — каждой копии свой урок.
+  if (slug === 'bookmarks' || slug === 'lesson-learning-states' || slug === 'lesson-feedback') {
     data.lesson = (await payload.create({ collection: 'lessons', data: { title: `Урок ${uid()}`, course: ctx.courseId, isPublished: true } as never })).id
   }
   if (slug === 'guide-reads') {

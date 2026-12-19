@@ -13,7 +13,7 @@ import { createAdmin, createStudent, createSumTask, getTestPayload, login, rest,
  */
 type Who = 'anon' | 'owner' | 'other' | 'admin'
 // published — опубликованное видит любой вошедший, черновики — только админ
-type Rule = 'public' | 'auth' | 'published' | 'own' | 'admin' | 'nobody' | 'member'
+type Rule = 'student' | 'public' | 'auth' | 'published' | 'own' | 'admin' | 'nobody' | 'member'
 
 type Matrix = { create: Rule; read: Rule; update: Rule; delete: Rule }
 
@@ -84,6 +84,8 @@ const MATRIX: Record<string, Matrix> = {
   bookmarks: { create: 'auth', read: 'own', update: 'own', delete: 'own' },
   // Отзыв удаляет только админ: ученик меняет ответ, а не стирает историю.
   'guide-reads': { create: 'auth', read: 'own', update: 'own', delete: 'admin' },
+  'platform-feedback': { create: 'student', read: 'admin', update: 'nobody', delete: 'admin' },
+  'lesson-feedback': { create: 'nobody', read: 'own', update: 'nobody', delete: 'admin' },
   comments: { create: 'auth', read: 'own', update: 'own', delete: 'admin' },
   // Заготовки - рабочий инструмент ментора: ученик их не видит.
   'reply-templates': { create: 'admin', read: 'admin', update: 'admin', delete: 'admin' },
@@ -159,6 +161,8 @@ const PATCH: Record<string, Record<string, unknown>> = {
   notes: { content: 'обновлено' },
   bookmarks: { task: null },
   'guide-reads': { helpful: 'yes' },
+  'platform-feedback': { ease: 2 },
+  'lesson-feedback': { helpful: 'no' },
   comments: { content: 'обновлено' },
   'reply-templates': { title: 'Обновлено' },
   notifications: { isRead: true },
@@ -187,6 +191,8 @@ function actor(who: Who): User | undefined {
 
 function allowed(rule: Rule, who: Who): boolean {
   switch (rule) {
+    case 'student':
+      return who === 'owner' || who === 'other'
     case 'public':
       return true
     case 'auth':
@@ -216,8 +222,8 @@ async function ownedDoc(slug: string, overrides: Record<string, unknown> = {}): 
     if (!policies.docs[0]) throw new Error('Фабрика пользователя не создала политику доступа')
     return policies.docs[0].id
   }
-  if (slug === 'streaks' || slug === 'notification-preferences') {
-    // Серия у пользователя одна — берём существующую, если она уже есть.
+  if (slug === 'streaks' || slug === 'notification-preferences' || slug === 'platform-feedback') {
+    // Для записей с уникальным владельцем повторно используем существующий документ.
     const existing = await payload.find({ collection: slug, where: { user: { equals: owner.id } }, limit: 1 })
     if (existing.docs[0]) return existing.docs[0].id
   }
@@ -226,7 +232,7 @@ async function ownedDoc(slug: string, overrides: Record<string, unknown> = {}): 
   if (['user-progress', 'notes', 'comments'].includes(slug)) data.lesson = ctx.lessonId
   // Пара (user, task) уникальна — под каждый документ своя задача.
   if (slug === 'user-trainer-progress') data.task = (await createSumTask(payload)).id
-  const doc = await payload.create({ collection: slug as CollectionSlug, data: data as never, file: tutoringFileForCreate(slug), ...(slug === 'learning-access-grants' ? { user: admin } : {}), context: { skipHooks: true, ...(slug === 'auth-session-revocations' ? { syncAuthSessionRevocations: true } : {}), ...(slug === 'account-freezes' ? { syncAccountFreezes: true } : {}), ...(['student-session-telemetry', 'student-learning-events', 'student-activity-days'].includes(slug) ? { syncStudentAnalytics: true } : {}), ...(slug === 'admin-digests' ? { syncAdminDigests: true } : {}), ...(slug === 'bootcamp-week-submissions' ? { syncBootcampSubmissions: true } : {}), ...(slug === 'web-vitals-reports' ? { syncWebVitals: true } : {}) } })
+  const doc = await payload.create({ collection: slug as CollectionSlug, data: data as never, file: tutoringFileForCreate(slug), ...(slug === 'learning-access-grants' ? { user: admin } : {}), ...(slug === 'platform-feedback' ? { user: owner } : {}), context: { skipHooks: true, ...(slug === 'auth-session-revocations' ? { syncAuthSessionRevocations: true } : {}), ...(slug === 'account-freezes' ? { syncAccountFreezes: true } : {}), ...(['student-session-telemetry', 'student-learning-events', 'student-activity-days'].includes(slug) ? { syncStudentAnalytics: true } : {}), ...(slug === 'admin-digests' ? { syncAdminDigests: true } : {}), ...(slug === 'bootcamp-week-submissions' ? { syncBootcampSubmissions: true } : {}), ...(slug === 'web-vitals-reports' ? { syncWebVitals: true } : {}) } })
   cleanupTutoringFixture(payload, slug, Number(doc.id))
   return doc.id as number
 }
@@ -298,7 +304,9 @@ describe.each(Object.keys(MATRIX))('права: %s', (slug) => {
 
   it.each(WHO)('create — %s', async (who) => {
     if (slug === 'users' && who === 'owner') return
-    const data = await makeValid(payload, slug, ctx, actor(who)?.id ?? owner.id)
+    // У owner уже есть отзыв для проверок чтения. Новый ответ может дать только другой ученик.
+    const user = slug === 'platform-feedback' && allowed('student', who) ? await createStudent(payload) : actor(who)
+    const data = await makeValid(payload, slug, ctx, user?.id ?? owner.id)
     if (slug === 'user-trainer-progress') data.task = (await createSumTask(payload)).id
     if (slug === 'streaks') data.user = (await createStudent(payload)).id
     if (slug === 'tutoring-participants' && who === 'admin') {
@@ -310,7 +318,7 @@ describe.each(Object.keys(MATRIX))('права: %s', (slug) => {
         collection: slug as CollectionSlug,
         data: data as never,
         file: tutoringFileForCreate(slug),
-        user: actor(who),
+        user,
         overrideAccess: false,
         context: { skipHooks: true },
       })

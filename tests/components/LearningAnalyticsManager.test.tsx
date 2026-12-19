@@ -7,15 +7,17 @@ import type { CourseDetail, CoursesOverview } from '@/lib/learning-analytics'
 
 const overview: CoursesOverview = {
   period: 30, roadmap: null, students: 6,
+  weeklyReturn: [{ week: '2026-12-07', nextWeek: '2026-12-14', active: 4, returned: 2 }],
+  practice: [{ title: 'Сумма', href: '/trainer/js/sum', submitted: 3, unsolved: 2, repeated: 1 }],
   roadmaps: [{ id: 3, title: 'Backend Node.js', href: '/roadmaps/backend-nodejs', courses: 15, lessons: 600, access: 2, started: 2, completed: 0, medianProgress: 12, period: { minutes: 420, active: 2 } }],
   courses: [{ id: 7, title: 'Node.js с нуля', href: '/courses/node', roadmap: 'Backend Node.js', lessons: 40, access: 2, started: 2, completed: 0, medianProgress: 30, period: { minutes: 380, lessons: 9, active: 2 }, questions: 3, stuckAt: { title: 'Event loop', href: '/lessons/event-loop', students: 2 } }, { id: 8, title: 'Алгоритмы', href: '/courses/algo', roadmap: 'Backend Node.js', lessons: 631, access: 2, started: 1, completed: 0, medianProgress: 0.48, period: { minutes: 30, lessons: 3, active: 1 }, questions: 0, stuckAt: null }],
   unopened: Array.from({ length: 32 }, (_, index) => ({ id: 100 + index, title: `Курс ${index + 1}`, href: `/courses/c${index}`, access: 1 })),
 }
 const detail: CourseDetail = {
-  id: 7, title: 'Node.js с нуля', href: '/courses/node', started: 2,
+  period: 30, id: 7, title: 'Node.js с нуля', href: '/courses/node', started: 2,
   lessons: [
-    { id: 1, title: 'Введение', href: '/lessons/intro', position: 1, completed: 2, viewed: 2, videoEnded: 2, questions: 0, notes: 1, drop: false },
-    { id: 2, title: 'Event loop', href: '/lessons/event-loop', position: 2, completed: 0, viewed: 2, videoEnded: 1, questions: 3, notes: 0, drop: true },
+    { id: 1, title: 'Введение', href: '/lessons/intro', position: 1, completed: 2, viewed: 2, videoEnded: 2, questions: 0, notes: 1, drop: false, paused: 0, period: { opened: 2, completed: 2, helpful: 0, unhelpful: 0, questions: 0 } },
+    { id: 2, title: 'Event loop', href: '/lessons/event-loop', position: 2, completed: 0, viewed: 2, videoEnded: 1, questions: 3, notes: 0, drop: true, paused: 1, period: { opened: 2, completed: 0, helpful: 3, unhelpful: 1, questions: 1 } },
   ],
 }
 const fetchMock = vi.fn(async (raw: string | URL | Request) => {
@@ -49,7 +51,13 @@ describe('аналитика курсов и роадмапов', () => {
     await waitFor(() => expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain('period=90'))
     await user.click(await screen.findByRole('button', { name: /Node\.js с нуля/ }))
     const lessons = await screen.findByRole('region', { name: 'Уроки курса' })
-    expect(within(lessons).getByText('Здесь больше всего учеников перестают проходить')).toBeInTheDocument()
+    expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain('course=7&period=90')
+    expect(within(lessons).getByText('3 / 1')).toBeInTheDocument()
+    expect(within(lessons).getByText('Нет оценок')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /Только с паузами/ }))
+    expect(within(lessons).queryByText('Введение')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Сводка за всё время' }))
+    expect(within(lessons).getByText('Наибольшее снижение числа завершений')).toBeInTheDocument()
     expect(within(within(lessons).getByRole('row', { name: /Введение/ })).getByText('2 из 2')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Закрыть' }))
     expect(screen.queryByRole('region', { name: 'Уроки курса' })).not.toBeInTheDocument()
@@ -61,4 +69,15 @@ describe('аналитика курсов и роадмапов', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить аналитику курсов')
     expect(screen.queryByRole('region', { name: 'Таблица курсов' })).not.toBeInTheDocument()
   })
+})
+
+it('показывает базу возврата и отправки без подтверждённых решений', async () => {
+  render(<LearningAnalyticsManager />)
+  const weeks = await screen.findByRole('region', { name: 'Возврат к урокам' })
+  expect(within(weeks).getByText('50%')).toBeInTheDocument()
+  expect(within(weeks).getByText('4')).toBeInTheDocument()
+  const practice = screen.getByRole('region', { name: 'Отправки в тренажёре' })
+  expect(within(practice).getByRole('link', { name: 'Сумма' })).toHaveAttribute('href', '/trainer/js/sum')
+  await userEvent.selectOptions(screen.getByLabelText('Роадмап'), '3')
+  expect(screen.queryByRole('region', { name: 'Отправки в тренажёре' })).toBeNull()
 })

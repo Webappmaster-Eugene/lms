@@ -79,8 +79,8 @@ function LessonDetail({ user, lesson, query }: { user: number; lesson: number; q
         {video.position !== null && <small>Последняя сохранённая позиция {time(video.position)}</small>}
       </div>
     })}
-    {data.tasks.length > 0 && <><h4>Задачи из урока</h4><ul>{data.tasks.map(task => <li key={task.id}>
-      <Link href={task.href}>{task.title}</Link> · попыток {task.attempts}{task.status ? ` · ${statusLabels[task.status] ?? task.status}` : ''}
+    {data.tasks.length > 0 && <><h4>Задачи из урока</h4><small>За всё время. Учитываются отправки на сервер, пробные запуски не видны.</small><ul>{data.tasks.map(task => <li key={task.id}>
+      <Link href={task.href}>{task.title}</Link> · отправок {task.attempts}{task.status ? ` · ${statusLabels[task.status] ?? task.status}` : ''}
       {task.completedAt ? ` · решена ${date(task.completedAt)}` : ''}
     </li>)}</ul></>}
     <h4>Действия по уроку за период</h4>

@@ -64,6 +64,19 @@
   .access-tree__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
   .access-tree ul { list-style: none; margin: 0; padding: 0 0 0 22px; }
   ul.access-tree__root { padding-left: 0; }
+  .access-tree__gaps {
+    margin-bottom: 12px;
+    padding: 4px 14px;
+    background: var(--theme-elevation-50);
+    border-left: 3px solid var(--theme-warning-500, #b27b12);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    summary { font-weight: 600; }
+    ul { padding: 0; }
+    li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; }
+    strong { margin-right: auto; }
+    button { text-align: left; min-width: 0; }
+  }
   .access-tree__row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--theme-elevation-150); }
   .access-tree__expand { width: 28px; height: 28px; padding: 0; line-height: 1; }
   .access-tree__spacer { width: 28px; }

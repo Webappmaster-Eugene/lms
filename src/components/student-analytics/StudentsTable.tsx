@@ -53,7 +53,7 @@ export function StudentsTable({ data, query, loading, selected, onQuery, onSelec
     { sort: 'name', label: 'Ученик' },
     { sort: 'activity', label: 'Последняя активность' },
     { sort: 'activeDays', label: 'Дней с занятиями', hint: period },
-    { sort: 'minutes', label: 'Время', hint: period },
+    { sort: 'minutes', label: 'Время', hint: `видимая вкладка ${period}` },
     { sort: 'lessons', label: 'Уроков', hint: period },
     { sort: 'tasks', label: 'Задач', hint: period },
     { sort: 'courses', label: 'Курсы', hint: 'в работе из открытых' },

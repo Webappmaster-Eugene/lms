@@ -19,10 +19,11 @@ beforeEach(() => {
 })
 
 describe('удаление урока', () => {
-  it('снимает прогресс, заметки, комментарии и закладки — иначе внешние ключи не дадут удалить', async () => {
+  it('удаляет отзывы, прогресс, заметки, комментарии и закладки по ID урока', async () => {
     await run(847)
 
     expect(remove.mock.calls.map(([args]) => args.collection)).toEqual([
+      'lesson-feedback',
       'lesson-learning-states',
       'user-progress',
       'notes',

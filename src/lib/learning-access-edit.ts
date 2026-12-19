@@ -80,6 +80,24 @@ export function evaluateAccess(input: AccessInput): AccessEvaluator {
   }
 }
 
+/** У полной карты могут остаться темы, для которых нужны курсы из других карт. */
+export function uncoveredTopics(catalog: AccessCatalog, access: AccessEvaluator) {
+  const published = new Map(catalog.roadmaps.filter((map) => map.isPublished).map((map) => [map.id, map.title]))
+  const full = new Set([...published.keys()].filter((id) => access.ordinaryRoadmap(id) === 'full'))
+  const courses = catalog.courses.filter((course) => course.isPublished && published.has(course.roadmap))
+  return catalog.nodes.flatMap((node) => {
+    if (node.nodeType === 'category' || !full.has(node.roadmap) || !node.sharedCourses?.length) return []
+    const linked = courses.filter((course) =>
+      (course.roadmap === node.roadmap && (course.roadmapNode === node.id || course.id === node.course)) ||
+      (!course.isBootcamp && node.sharedCourses.includes(course.id)),
+    )
+    if (linked.some((course) => access.course(course.id) !== 'closed')) return []
+    const choices = linked.filter((course) => course.roadmap !== node.roadmap && isOrdinaryCourse(course))
+      .map((course) => ({ id: course.id, title: course.title, roadmap: published.get(course.roadmap) }))
+    return choices.length ? [{ id: node.id, label: node.label, roadmap: published.get(node.roadmap), choices }] : []
+  })
+}
+
 /** Правила самой цели и всего, что под ней. Правила тем соседних курсов и закрытых типов независимы. */
 function coveredRules({ catalog, lessons, rules }: AccessInput, target: TreeTarget): AssignmentRule[] {
   const keys = new Set<string>([`${target.relationTo}:${target.value}`])

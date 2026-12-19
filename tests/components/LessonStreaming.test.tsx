@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToReadableStream } from 'react-dom/server.node'
 import { renderServerPage } from '../helpers/render-server-page'
 
-const mocks = vi.hoisted(() => ({ find: vi.fn(), programme: vi.fn(), allowed: true, visible: true }))
+const mocks = vi.hoisted(() => ({ find: vi.fn(), warn: vi.fn(), programme: vi.fn(), allowed: true, visible: true }))
 vi.mock('@/server/learning-request', () => ({
-  getLearningRequest: async () => ({ payload: { find: mocks.find }, user: { id: 8, role: 'student' }, req: {} }),
+  getLearningRequest: async () => ({ payload: { find: mocks.find, logger: { warn: mocks.warn } }, user: { id: 8, role: 'student' }, req: {} }),
 }))
 vi.mock('@/server/learning-access', () => ({
   getLearningAccess: async () => ({ canBrowseLessonMetadata: () => mocks.visible, canAccessLessonMetadata: () => mocks.allowed }),
@@ -26,8 +26,9 @@ const lesson = { id: 1, title: 'Введение', slug: 'intro', course: 10, is
 const lessons = [lesson, { ...lesson, id: 2, title: 'Продолжение', slug: 'next' }]
 const page = (docs: unknown[]) => ({ docs, hasNextPage: false })
 
-function setup(progress: Promise<number[]>) {
+function setup(progress: Promise<number[]>, feedbackFails = false) {
   mocks.find.mockImplementation(async ({ collection, where, depth }: { collection: string; where: Record<string, unknown>; depth: number }) => {
+    if (feedbackFails && collection === 'lesson-feedback') throw new Error('test')
     if (collection === 'user-progress' && where.isCompleted) return page((await progress).map(lesson => ({ lesson })))
     if (collection !== 'lessons') return page([])
     if (!where.slug) return page(lessons)
@@ -52,6 +53,8 @@ describe('потоковая загрузка урока', () => {
     const html = await renderServerPage(await LessonPage(params))
     expect(html).toContain('Доступ к этому уроку пока не назначен')
     expect(html).not.toContain('Загружаем урок')
+    expect(html).not.toContain('Урок был полезен?')
+    expect(mocks.find.mock.calls.some(([query]) => query.collection === 'lesson-feedback')).toBe(false)
     expect(mocks.find.mock.calls.every(([query]) => query.depth === 0)).toBe(true)
   })
 
@@ -78,7 +81,22 @@ describe('потоковая загрузка урока', () => {
       html += decoder.decode(chunk.value, { stream: true })
     }
     expect(html).toContain('Завершить урок')
+    expect(html).toContain('Урок был полезен?')
+    expect(mocks.find).toHaveBeenCalledWith(expect.objectContaining({
+      collection: 'lesson-feedback', overrideAccess: false, depth: 0,
+      where: { user: { equals: 8 }, lesson: { equals: 1 } },
+    }))
     expect(mocks.programme).not.toHaveBeenCalled()
+  })
+
+  it('при сбое чтения отзыва оставляет урок и завершение, не показывает пустую оценку', async () => {
+    setup(Promise.resolve([]), true)
+    const html = await renderServerPage(await LessonPage(params))
+    expect(html).toContain('Материал урока')
+    expect(html).toContain('Завершить урок')
+    expect(html).toContain('Отзывы временно недоступны')
+    expect(html).not.toContain('Урок был полезен?')
+    expect(mocks.warn).toHaveBeenCalledOnce()
   })
 
   it.each([2, 3])('сверяет полную программу из %i уроков перед последней отметкой', async count => {

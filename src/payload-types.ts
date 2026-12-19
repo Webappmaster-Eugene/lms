@@ -91,6 +91,7 @@ export interface Config {
     bookmarks: Bookmark;
     'guide-reads': GuideRead;
     'platform-feedback': PlatformFeedback;
+    'lesson-feedback': LessonFeedback;
     comments: Comment;
     'reply-templates': ReplyTemplate;
     notifications: Notification;
@@ -170,6 +171,7 @@ export interface Config {
     bookmarks: BookmarksSelect<false> | BookmarksSelect<true>;
     'guide-reads': GuideReadsSelect<false> | GuideReadsSelect<true>;
     'platform-feedback': PlatformFeedbackSelect<false> | PlatformFeedbackSelect<true>;
+    'lesson-feedback': LessonFeedbackSelect<false> | LessonFeedbackSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
     'reply-templates': ReplyTemplatesSelect<false> | ReplyTemplatesSelect<true>;
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
@@ -1419,6 +1421,21 @@ export interface PlatformFeedback {
   recommendation: number;
   obstacles?: string | null;
   suggestions?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Последняя оценка каждого ученика. Ученик может изменить оценку и комментарий на странице урока.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "lesson-feedback".
+ */
+export interface LessonFeedback {
+  id: number;
+  user: number | User;
+  lesson: number | Lesson;
+  helpful: 'yes' | 'no';
+  comment?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -3502,6 +3519,18 @@ export interface PlatformFeedbackSelect<T extends boolean = true> {
   recommendation?: T;
   obstacles?: T;
   suggestions?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "lesson-feedback_select".
+ */
+export interface LessonFeedbackSelect<T extends boolean = true> {
+  user?: T;
+  lesson?: T;
+  helpful?: T;
+  comment?: T;
   updatedAt?: T;
   createdAt?: T;
 }

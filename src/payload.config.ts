@@ -59,6 +59,7 @@ import { ReplyTemplates } from '@/payload/collections/ReplyTemplates'
 import { Guides } from '@/payload/collections/Guides'
 import { GuideCategories } from '@/payload/collections/GuideCategories'
 import { PlatformFeedback } from '@/payload/collections/PlatformFeedback'
+import { LessonFeedback } from '@/payload/collections/LessonFeedback'
 import { GuideReads } from '@/payload/collections/GuideReads'
 import { YandexDiskImports } from '@/payload/collections/YandexDiskImports'
 import { BootcampEntryTasks } from '@/payload/collections/BootcampEntryTasks'
@@ -165,6 +166,7 @@ export default buildConfig({
     Bookmarks,
     GuideReads,
     PlatformFeedback,
+    LessonFeedback,
     Comments,
     ReplyTemplates,
     Notifications,

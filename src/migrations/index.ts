@@ -72,6 +72,7 @@ import * as migration_20261127_071436_admin_telegram_deliveries from './20261127
 import * as migration_20261210_084112_learning_history_entries from './20261210_084112_learning_history_entries';
 import * as migration_20261218_054105_platform_feedback from './20261218_054105_platform_feedback';
 import * as migration_20261218_180728_optional_course from './20261218_180728_optional_course';
+import * as migration_20261219_113057_lesson_feedback from './20261219_113057_lesson_feedback';
 
 export const migrations = [
   {
@@ -442,6 +443,11 @@ export const migrations = [
   {
     up: migration_20261218_180728_optional_course.up,
     down: migration_20261218_180728_optional_course.down,
-    name: '20261218_180728_optional_course'
+    name: '20261218_180728_optional_course',
+  },
+  {
+    up: migration_20261219_113057_lesson_feedback.up,
+    down: migration_20261219_113057_lesson_feedback.down,
+    name: '20261219_113057_lesson_feedback'
   },
 ];

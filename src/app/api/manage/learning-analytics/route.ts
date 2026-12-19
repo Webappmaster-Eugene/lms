@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     const roadmap = optionalId(url.searchParams.get('roadmap'))
     if (course === undefined || roadmap === undefined) return response({ error: 'Некорректный номер курса или роадмапа' }, 400)
     if (course !== null) {
-      const detail = await courseDetail(payload, course)
+      const detail = await courseDetail(payload, course, parsePeriod(url.searchParams.get('period')))
       return detail ? response(detail) : response({ error: 'Курс не найден' }, 404)
     }
     const req = await createLocalReq({ user }, payload)

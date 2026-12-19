@@ -14,6 +14,7 @@ export const ADMIN_NAV_GROUPS = [
     items: [
       { href: '/admin/student-analytics', label: 'Ученики' },
       { href: '/admin/collections/platform-feedback', label: 'Отзывы о платформе' },
+      { href: '/admin/collections/lesson-feedback', label: 'Отзывы об уроках' },
       { href: '/admin/learning-analytics', label: 'Курсы и роадмапы' },
       { href: '/admin/bootcamp-progress', label: 'Учёба буткемпа' },
       { href: '/admin/bootcamp-funnel', label: 'Воронка буткемпа' },

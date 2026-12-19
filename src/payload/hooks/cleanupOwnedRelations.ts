@@ -65,6 +65,7 @@ export const cleanupUserRelations = cleanupDependents('пользователь'
   { collection: 'bookmarks', field: 'user' },
   { collection: 'guide-reads', field: 'user' },
   { collection: 'platform-feedback', field: 'user' },
+  { collection: 'lesson-feedback', field: 'user' },
   { collection: 'comments', field: 'user' },
   { collection: 'interview-rooms', field: 'owner' },
   // owner_id NOT NULL при ON DELETE SET NULL: без этой строки удаление ученика падает

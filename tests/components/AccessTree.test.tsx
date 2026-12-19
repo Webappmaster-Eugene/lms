@@ -44,6 +44,24 @@ async function expand(user: ReturnType<typeof userEvent.setup>, name: string) { 
 beforeEach(() => { vi.stubGlobal('fetch', fetchMock); fetchMock.mockClear(); catalogFails = false; lessonsFail = false; latest = [] })
 
 describe('дерево доступа', () => {
+  it('показывает пробел в открытой карте, поиск не выдаёт доступ, а выбор полного курса устраняет пробел', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockResolvedValueOnce(Response.json({
+      ...catalog, nodes: [...catalog.nodes, { id: 16, label: 'Интерфейс', roadmap: 1, course: null, nodeType: 'topic', sharedCourses: [21] }],
+    }))
+    render(<Harness />)
+    await user.click(await mark('Backend'))
+    await user.click(screen.getByText('Темы без доступных курсов (1)'))
+    expect(screen.getByText('Backend · Интерфейс')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Найти «React» в карте «Frontend»' }))
+    expect(screen.getByRole('searchbox')).toHaveFocus()
+    expect(summary()).toEqual(['allow roadmaps:1'])
+    await user.click(await mark('React'))
+    expect(summary()).toEqual(['allow roadmaps:1', 'allow courses:21'])
+    expect(screen.queryByText(/Темы без доступных/)).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it('отмечает роадмап целиком одним правилом и показывает число открытых курсов', async () => {
     const user = userEvent.setup()
     render(<Harness />)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   activityDayKey, biggestDrop, compareStudents, daysLabel, daysSince, formatMinutes, median, moscowDay, parsePeriod, parseStudentFilter, parseStudentSort,
-  periodStartDay, share, stuckLesson, studentState, weekStarts, type StudentRow,
+  periodStartDay, share, stuckLesson, studentState, weeklyReturns, weekStarts, type StudentRow,
 } from '@/lib/learning-analytics'
 
 const now = Date.parse('2026-11-13T12:00:00.000Z')
@@ -117,4 +117,16 @@ describe('курсы: где останавливаются и где броса
     expect(biggestDrop([5, 5, 5])).toBeNull()
     expect(biggestDrop([])).toBeNull()
   })
+})
+
+it('считает возврат только на следующей неделе и не дублирует повторные сигналы', () => {
+  const weeks = ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23']
+  expect(weeklyReturns(weeks, [
+    { user: 1, week: weeks[0] }, { user: 1, week: weeks[0] }, { user: 2, week: weeks[0] },
+    { user: 2, week: weeks[1] }, { user: 3, week: weeks[1] }, { user: 1, week: weeks[3] },
+  ])).toEqual([
+    { week: weeks[0], nextWeek: weeks[1], active: 2, returned: 1 },
+    { week: weeks[1], nextWeek: weeks[2], active: 2, returned: 0 },
+    { week: weeks[2], nextWeek: weeks[3], active: 0, returned: 0 },
+  ])
 })

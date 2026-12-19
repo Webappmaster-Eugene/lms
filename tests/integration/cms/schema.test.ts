@@ -35,7 +35,11 @@ async function makeValidDoc(slug: string): Promise<Data> {
 }
 
 async function createAs<T extends object = Data & { id: number }>(slug: string, data: Data): Promise<T> {
-  const doc = await payload.create({ collection: slug as CollectionSlug, data: data as never, file: tutoringFileForCreate(slug), ...(slug === 'learning-access-grants' ? { user: admin } : {}), context: { skipHooks: true, ...(slug === 'learning-access-policies' ? { syncLearningAccessPolicy: true } : {}), ...(slug === 'auth-session-revocations' ? { syncAuthSessionRevocations: true } : {}), ...(slug === 'account-freezes' ? { syncAccountFreezes: true } : {}), ...(['student-session-telemetry', 'student-learning-events', 'student-activity-days'].includes(slug) ? { syncStudentAnalytics: true } : {}), ...(slug === 'admin-digests' ? { syncAdminDigests: true } : {}), ...(slug === 'bootcamp-week-submissions' ? { syncBootcampSubmissions: true } : {}), ...(slug === 'web-vitals-reports' ? { syncWebVitals: true } : {}) } })
+  // Отзыв о платформе требует реального автора даже при записи через Local API.
+  const author = slug === 'platform-feedback'
+    ? await payload.findByID({ collection: 'users', id: Number(data.user ?? ctx.studentId), depth: 0, disableErrors: true })
+    : undefined
+  const doc = await payload.create({ collection: slug as CollectionSlug, data: data as never, file: tutoringFileForCreate(slug), user: slug === 'learning-access-grants' ? admin : author ?? undefined, context: { skipHooks: true, ...(slug === 'learning-access-policies' ? { syncLearningAccessPolicy: true } : {}), ...(slug === 'auth-session-revocations' ? { syncAuthSessionRevocations: true } : {}), ...(slug === 'account-freezes' ? { syncAccountFreezes: true } : {}), ...(['student-session-telemetry', 'student-learning-events', 'student-activity-days'].includes(slug) ? { syncStudentAnalytics: true } : {}), ...(slug === 'admin-digests' ? { syncAdminDigests: true } : {}), ...(slug === 'bootcamp-week-submissions' ? { syncBootcampSubmissions: true } : {}), ...(slug === 'web-vitals-reports' ? { syncWebVitals: true } : {}) } })
   cleanupTutoringFixture(payload, slug, Number(doc.id))
   return doc as unknown as T
 }
@@ -54,6 +58,16 @@ async function validationPaths(promise: Promise<unknown>): Promise<string[]> {
 
 /** Эти поля отвергаются до стандартной валидации полей, со своей публичной ошибкой. */
 async function expectInvalidField(slug: string, field: string, promise: Promise<unknown>): Promise<void> {
+  if (slug === 'platform-feedback') {
+    if (field === 'user') {
+      await expect(promise).rejects.toMatchObject({ status: 403, message: 'Проверьте, под каким аккаунтом вы вошли.' })
+      return
+    }
+    if (['satisfaction', 'ease', 'recommendation'].includes(field)) {
+      await expect(promise).rejects.toMatchObject({ status: 400, message: 'Выберите целые оценки.' })
+      return
+    }
+  }
   if (slug === 'users' && field === 'telegram') {
     await expect(promise).rejects.toMatchObject({ status: 400, message: 'Укажите Telegram в формате @username или https://t.me/username' })
     return

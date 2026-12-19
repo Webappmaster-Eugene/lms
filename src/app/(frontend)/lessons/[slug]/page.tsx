@@ -13,6 +13,8 @@ import { learningVideos } from '@/lib/learning-state'
 import { ContentBlockRenderer } from '@/components/lesson/ContentBlockRenderer'
 import { CompletionButton } from '@/components/lesson/CompletionButton'
 import { LessonNotes } from '@/components/lesson/LessonNotes'
+import { LessonFeedback } from '@/components/lesson/LessonFeedback'
+import { LESSON_FEEDBACK_MAX } from '@/payload/collections/LessonFeedback'
 import { LessonComments } from '@/components/lesson/LessonComments'
 import { LessonKeyboardNav } from '@/components/lesson/LessonKeyboardNav'
 import { LessonNavigation } from '@/components/lesson/LessonNavigation'
@@ -330,6 +332,25 @@ async function Completion({ navigation, progress, lesson, req, progressId }: {
   )
 }
 
+async function Feedback({ lesson, user, payload, req }: LessonContext) {
+  const result = await payload.find({
+    collection: 'lesson-feedback',
+    where: { user: { equals: user.id }, lesson: { equals: lesson.id } },
+    select: { helpful: true, comment: true },
+    depth: 0,
+    limit: 1,
+    overrideAccess: false,
+    req,
+  }).catch((error: unknown) => {
+    payload.logger.warn({ lessonId: lesson.id, error: error instanceof Error ? error.name : 'UnknownError' }, 'Не удалось прочитать оценку урока')
+    return null
+  })
+  if (!result) return <p role="status">Отзывы временно недоступны. Урок можно продолжить.</p>
+  const [existing] = result.docs
+  const initial = existing ? { helpful: existing.helpful, comment: existing.comment ?? null } : null
+  return <LessonFeedback key={`${user.id}:${lesson.id}`} lessonId={lesson.id} userId={user.id} initial={initial} maxComment={LESSON_FEEDBACK_MAX} />
+}
+
 async function LessonBody(context: LessonContext) {
   const { lesson, user, policy, payload, req } = context
   const [navigation, progressDoc, bookmarkId, initialLearningState] = await Promise.all([
@@ -432,6 +453,12 @@ async function LessonBody(context: LessonContext) {
         <LessonSwipeNav key={String(lesson.id)} slug={lesson.slug} previous={prevLesson} next={nextLesson} />
         <LessonPlaybackGuard />
         <LessonNavigation previous={prevLesson} next={nextLesson} />
+
+        {user.role === 'student' && (
+          <Suspense fallback={null}>
+            <Feedback {...context} />
+          </Suspense>
+        )}
 
         {/* Обсуждение */}
         <div className="border-t border-border pt-8">

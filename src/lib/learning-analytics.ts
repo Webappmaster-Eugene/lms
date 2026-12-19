@@ -212,7 +212,12 @@ export type RoadmapRow = {
   period: { minutes: number; active: number }
 }
 
+export type WeeklyReturn = { week: string; nextWeek: string; active: number; returned: number }
+export type PracticeDifficulty = { title: string; href: string; submitted: number; unsolved: number; repeated: number }
+
 export type CoursesOverview = {
+  weeklyReturn: WeeklyReturn[]
+  practice: PracticeDifficulty[]
   period: AnalyticsPeriod
   roadmap: number | null
   students: number
@@ -222,8 +227,35 @@ export type CoursesOverview = {
   unopened: { id: number; title: string; href: string; access: number }[]
 }
 
-export type LessonFunnelRow = { id: number; title: string; href: string; position: number; completed: number; viewed: number; videoEnded: number; questions: number; notes: number; drop: boolean }
-export type CourseDetail = { id: number; title: string; href: string; started: number; lessons: LessonFunnelRow[] }
+export const COURSE_PAUSE_DAYS = 7
+
+export type LessonFunnelRow = {
+  id: number
+  title: string
+  href: string
+  position: number
+  completed: number
+  viewed: number
+  videoEnded: number
+  questions: number
+  notes: number
+  drop: boolean
+  paused: number
+  period: { opened: number; completed: number; helpful: number; unhelpful: number; questions: number }
+}
+export type CourseDetail = { period: AnalyticsPeriod; id: number; title: string; href: string; started: number; lessons: LessonFunnelRow[] }
+
+/** Соседние завершённые недели по Москве. Каждый ученик даёт не более одного возврата за пару недель. */
+export function weeklyReturns(weeks: readonly string[], signals: readonly { user: number; week: string }[]): WeeklyReturn[] {
+  const active = new Map(weeks.map((week) => [week, new Set<number>()]))
+  for (const signal of signals) active.get(signal.week)?.add(signal.user)
+  return weeks.slice(1).map((nextWeek, i) => {
+    const week = weeks[i]
+    const base = active.get(week) ?? new Set<number>()
+    const next = active.get(nextWeek)
+    return { week, nextWeek, active: base.size, returned: [...base].filter((user) => next?.has(user)).length }
+  })
+}
 
 /** Первый непройденный урок программы - на нём ученик и стоит; у закончившего и не начавшего такого нет. */
 export function stuckLesson(ordered: readonly number[], done: ReadonlySet<number>): number | null {
