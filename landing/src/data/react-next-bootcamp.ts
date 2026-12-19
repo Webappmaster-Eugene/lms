@@ -1,4 +1,4 @@
-import program from './react-next-program.json'
+import program from './react-next-program.json' with { type: 'json' }
 import { CONSENT_VERSION } from './bootcamp'
 import type { BootcampNavigation } from './bootcamp-navigation'
 

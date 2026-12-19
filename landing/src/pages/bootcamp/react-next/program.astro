@@ -1,6 +1,7 @@
 ---
 import ReactNextLayout from '../../../layouts/ReactNextLayout.astro'
 import { BOOTCAMP_PATH, COURSE_NAME, FORMAT_PATH, PROGRAM_PATH, PROGRAM_CALENDAR, SAMPLE_PATH, WEEKLY_HOURS } from '../../../data/react-next-bootcamp'
+import { duration, reactCalendar, reactPeak } from '../../../data/bootcamp-workload'
 import { SITE_URL } from '../../../config'
 const title = 'Программа React + Next.js за 12 недель - MentorCareer'
 const description = '12 недель, включая подготовку: все 20 этапов React и Next.js, два интерфейса одного Node.js backend, проверки и защита.'
@@ -8,21 +9,24 @@ const schema = [{ '@type': 'Course', name: COURSE_NAME, timeRequired: 'P12W', ur
 ---
 <ReactNextLayout title={title} description={description} crumb="Программа по неделям" schema={schema}>
   <h1>Программа React + Next.js за 12 недель</h1>
-  <p class="bc-lede-doc">Полная программа из 20 учебных этапов укладывается в 12 недель. Подготовка входит в первую неделю. Сначала создаёте React-приложение сотрудников, затем Next.js-витрину и кабинет клиента на том же Node.js backend.</p>
-  <p>Закладывайте {WEEKLY_HOURS} часов в неделю, включая две встречи, чтение, разработку, тесты и доработки. На 6-й, 10-й и 12-й неделях предусмотрено время для общего прогона, исправлений и защиты. Даты старта и встреч сообщим до оплаты.</p>
-  <p>Номер этапа 00-20 обозначает порядок заданий. Ветки week-NN, номера автоматических проверок и уроков сохраняются; они не обозначают календарную неделю.</p>
-  <nav class="bc-toc" aria-label="Недели программы"><h2>Выберите неделю</h2><ol>{PROGRAM_CALENDAR.map(week => <li><a href={`#calendar-week-${week.number}`}><span>{week.number}</span>{week.title}</a></li>)}</ol></nav>
-  {PROGRAM_CALENDAR.map(week => <section class="bc-week" id={`calendar-week-${week.number}`} aria-labelledby={`calendar-week-${week.number}-title`}>
+  <p class="bc-lede-doc">За 12 недель вы создадите кабинет сотрудников на React, витрину и кабинет клиента на Next.js. Оба приложения работают с одним учебным сервисом проката. Подготовка входит в первую неделю.</p>
+  <p>Ориентир для плотных недель составляет {WEEKLY_HOURS} часов. По оценкам уроков и встреч на неделю с двумя полными этапами нужно около <strong>{duration(reactPeak)}</strong>. На 6-й, 10-й и 12-й неделях оставьте свободное время на доработки. Даты старта и встреч сообщим до оплаты.</p>
+  <p>Начните с первого доступного этапа. Отправьте код и тесты на ревью, затем разберите условия следующей задачи и примеры ошибок. Если продолжение зависит от кода на проверке, согласуйте с наставником, как двигаться дальше. Для каждой работы нужна своя ветка <code>week-NN</code>, где NN обозначает номер этапа.</p>
+  <p>Время на этап включает чтение, практику с тестами и исправлениями, самопроверку и разбор ответов. К сумме за неделю добавлены две встречи общей длительностью 3 ч 30 мин. <a href={`${FORMAT_PATH}#time`}>Как учитывать практику на встречах</a>.</p>
+  <nav class="bc-toc" aria-label="Недели программы">
+    <h2 id="weeks">Выберите неделю</h2>
+    <ol>{reactCalendar.map(week => <li><a href={`#calendar-week-${week.number}`}><span>{week.number}</span>{week.title} ({duration(week.total)})</a></li>)}</ol>
+  </nav>
+  {reactCalendar.map(week => <section class="bc-week" id={`calendar-week-${week.number}`} aria-labelledby={`calendar-week-${week.number}-title`}>
     <h2 id={`calendar-week-${week.number}-title`}>Неделя {week.number}. {week.title}</h2>
+    <p class="bc-week-meta"><strong>{duration(week.total)} за неделю</strong>, из них {duration(week.lessons)} на уроки и 3 ч 30 мин на встречи.</p>
+    <p>{week.plan}</p>
     <ol class="bc-list">{week.stages.map(stage => <li id={`week-${stage.number}`}>
       <h3>Этап {String(stage.number).padStart(2, '0')}. {stage.title}</h3>
       <p>{stage.topic}</p>
-      <p>Чтение: {stage.readingMinutes} минут; практика: около {stage.practiceMinutes / 60} часов. Сдаёте код и тесты, получаете ревью и исправляете замечания.</p>
+      <p class="bc-week-meta">Всего {duration(stage.minutes)}. На чтение отведите {duration(stage.readingMinutes)}, на практику {duration(stage.practiceMinutes)}, на самопроверку и ответы {duration(stage.check)}.</p>
     </li>)}</ol>
-    {week.number === 6 && <p>Проверяете React-приложение целиком: роли, гонки, фото, доступность и браузерные тесты. Закрываете замечания до перехода к Next.js.</p>}
-    {week.number === 10 && <p>Прогоняете оба интерфейса с полным backend, отчётами и сбоями. Исправляете расхождения между клиентом и сотрудником.</p>}
-    {week.number === 12 && <p>Завершаете замечания, показываете полный сценарий проката, объясняете код, выполняете новое изменение и проходите техническое собеседование.</p>}
-    <a class="bc-week-top" href="#main">К списку недель</a>
+    <a class="bc-week-top" href="#weeks">К списку недель</a>
   </section>)}
   <h2 id="skills">Что проверяем на защите</h2>
   <ul class="bc-list"><li>Компоненты, формы, маршруты и интеграция с настоящим API.</li><li>Сессии, права, серверные и клиентские компоненты, кэширование и ошибки.</li><li>Полный сценарий от брони и оплаты до выдачи и возврата.</li><li>Тесты, доступность, адаптивность и запуск продукта.</li><li>Объяснение решений и самостоятельное изменение кода.</li></ul>

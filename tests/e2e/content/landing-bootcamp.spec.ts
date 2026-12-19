@@ -404,10 +404,13 @@ test('программа, формат, оплата, оферта, качест
 
 test('программа по неделям: все недели с якорями, оглавление, разметка курса и полный текст для ИИ-поиска', async ({ page, request }) => {
   await page.goto(PROGRAM_PATH)
+  await expect(page).toHaveTitle(new RegExp(`${WEEKS} недель и 20 этапов`))
+  await expect(page.locator('.study-plan > li')).toHaveCount(WEEKS + 1)
+  await expect(page.locator('.study-plan')).toContainText('35 ч 10 мин')
   const weeks = page.locator('section.bc-week')
   await expect(weeks).toHaveCount(PROGRAM_WEEKS_DETAILED.length)
   for (const week of PROGRAM_WEEKS_DETAILED) {
-    await expect(page.locator(`#${weekAnchor(week.number)} h2`)).toHaveText(`Неделя ${week.number}. ${week.title}`)
+    await expect(page.locator(`#${weekAnchor(week.number)} h2`)).toHaveText(`Этап ${week.number}. ${week.title}`)
     await expect(page.locator(`.bc-toc a[href="#${weekAnchor(week.number)}"]`)).toHaveCount(1)
   }
   // Вопросы собеседования на странице все, без ответов: столько же пунктов, сколько в выгрузке методичек.
@@ -438,7 +441,7 @@ test('программа по неделям: все недели с якоря�
   const full = await request.get(`${origin}/llms-full.txt`)
   expect(full.status()).toBe(200)
   const text = await full.text()
-  for (const week of PROGRAM_WEEKS_DETAILED) expect(text).toContain(`### Неделя ${week.number}. ${week.title}`)
+  for (const week of PROGRAM_WEEKS_DETAILED) expect(text).toContain(`### Этап ${week.number}. ${week.title}`)
   expect(text).not.toMatch(/[—–]/)
   expect(text).not.toMatch(/\(K\d{2}/)
 })

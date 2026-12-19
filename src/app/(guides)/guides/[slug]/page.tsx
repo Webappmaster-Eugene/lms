@@ -11,7 +11,7 @@ import { ShareGuideButton } from '@/components/guides/ShareGuideButton'
 import { findBookmarkId } from '@/lib/bookmarks'
 import { guideMarkdownHeadings } from '@/lib/guide-markdown'
 import { guideReadingMinutes } from '@/lib/guides'
-import { guideSeo, guideStructuredData } from '@/lib/guide-seo'
+import { guideRobots, guideSeo, guideStructuredData } from '@/lib/guide-seo'
 import { learningRelationId } from '@/lib/learning-access'
 import { routeSlug } from '@/lib/route-slug'
 import { cn, formatDate } from '@/lib/utils'
@@ -40,9 +40,9 @@ const loadGuide = cache(async (slug: string): Promise<LoadedGuide> => {
 })
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { guide } = await loadGuide(routeSlug((await params).slug))
-  if (!guide) return { title: 'Гайд' }
-  return guideSeo(guide)
+  const { guide, user } = await loadGuide(routeSlug((await params).slug))
+  if (!guide) return { title: 'Гайд', robots: guideRobots(false) }
+  return guideSeo(guide, { personalized: Boolean(user) })
 }
 
 /** Ссылка на гайд из урока или чата ведёт сюда, даже если гайд ученику не выдан: объясняем, что делать. */

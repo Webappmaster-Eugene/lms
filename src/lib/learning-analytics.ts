@@ -215,7 +215,21 @@ export type RoadmapRow = {
 export type WeeklyReturn = { week: string; nextWeek: string; active: number; returned: number }
 export type PracticeDifficulty = { title: string; href: string; submitted: number; unsolved: number; repeated: number }
 
+export type TrainerCoverage = {
+  students: number
+  withTasks: number
+  withSql: number
+  tasks: number
+  sqlTasks: number
+  assignedSqlTasks: number
+  withoutTasks: { id: number; name: string; mode: 'all' | 'assigned' | 'disabled' }[]
+}
+
+export type LessonPractice = { title: string; href: string; assignedOnly: boolean }
+
 export type CoursesOverview = {
+  trainerCoverage: TrainerCoverage | null
+  courseChoices: { id: number; title: string }[]
   weeklyReturn: WeeklyReturn[]
   practice: PracticeDifficulty[]
   period: AnalyticsPeriod
@@ -230,6 +244,7 @@ export type CoursesOverview = {
 export const COURSE_PAUSE_DAYS = 7
 
 export type LessonFunnelRow = {
+  tasks: LessonPractice[]
   id: number
   title: string
   href: string

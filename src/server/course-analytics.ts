@@ -7,7 +7,7 @@ import { coursePath } from '@/lib/course-path'
 import { collectAllPages } from '@/lib/paginate'
 import { biggestDrop, median, periodStartDay, stuckLesson, type AnalyticsPeriod, type CourseDetail, type CourseRow, type CoursesOverview, type RoadmapRow } from '@/lib/learning-analytics'
 import { getLearningAccess } from '@/server/learning-access'
-import { lessonParticipation, practiceDifficulty, weeklyLessonReturns } from '@/server/course-participation'
+import { lessonParticipation, lessonPractice, practiceDifficulty, trainerCoverage, weeklyLessonReturns } from '@/server/course-participation'
 
 /**
  * Как ученики проходят роадмапы и курсы. Считаются только ученики (роль из политики доступа)
@@ -74,7 +74,7 @@ export async function coursesOverview(payload: Payload, req: PayloadRequest, que
   const who = intArray(students)
   const access = new Map<number, Set<number>>()
   for (const id of students) access.set(id, new Set((await getLearningAccess(payload, { id }, req)).accessibleCourseIds))
-  const [courses, doneRows, viewedRows, activityRows, questionRows, practice] = await Promise.all([
+  const [courses, doneRows, viewedRows, activityRows, questionRows, practice, coverage] = await Promise.all([
     db(payload).execute(sql`
       select c.id, c.title, c.slug, c.roadmap_id, c.is_bootcamp, c.assigned_only, c.is_optional, r.title as roadmap_title
       from courses c left join roadmaps r on r.id = c.roadmap_id where c.is_published order by c.id`).then((result) => rowsOf<CourseMeta>(result)),
@@ -91,6 +91,7 @@ export async function coursesOverview(payload: Payload, req: PayloadRequest, que
       where c.parent_comment_id is null and c.deleted_at is null and c.created_at between ${since}::timestamptz and ${until}::timestamptz
         and c.user_id = any(${intArray(students)}::int[]) group by 1`).then((result) => rowsOf<{ course_id: number; questions: string | number }>(result)),
     query.roadmap === null ? practiceDifficulty(payload, who, since, now) : [],
+    query.roadmap === null ? trainerCoverage(payload, now) : null,
   ])
   const lessons = await programmeLessons(payload, courses.map((course) => Number(course.id)))
   const done = pairs(doneRows)
@@ -163,7 +164,10 @@ export async function coursesOverview(payload: Payload, req: PayloadRequest, que
   const lessonIds = [...lessons].flatMap(([id, items]) => inRoadmap === null || inRoadmap.has(id) ? items.map((item) => item.id) : [])
   const weeklyReturn = await weeklyLessonReturns(payload, intArray(lessonIds), who, now)
   return {
-    weeklyReturn, practice,
+    weeklyReturn, practice, trainerCoverage: coverage,
+    courseChoices: courses.filter((item) => inRoadmap === null || inRoadmap.has(Number(item.id)))
+      .map((item) => ({ id: Number(item.id), title: item.title }))
+      .sort((a, b) => a.title.localeCompare(b.title, 'ru-RU') || a.id - b.id),
     period: query.period,
     roadmap: query.roadmap,
     students: students.length,
@@ -190,8 +194,9 @@ export async function courseDetail(payload: Payload, courseId: number, period: A
   ].map((query) => query.then((result) => new Map(rowsOf<Count>(result).map((row) => [Number(row.lesson_id), num(row.count)])))))
   const since = periodStartDay(period, now) + 'T00:00:00+03:00'
   const until = new Date(now).toISOString()
-  const [activity, feedback, questionsInPeriod] = await Promise.all([
+  const [activity, tasks, feedback, questionsInPeriod] = await Promise.all([
     lessonParticipation(payload, ids, who, since, now),
+    lessonPractice(payload, ids),
     db(payload).execute(sql`
       select lesson_id, count(*) filter (where helpful = 'yes')::int as helpful, count(*) filter (where helpful = 'no')::int as unhelpful
       from lesson_feedback where lesson_id = any(${ids}::int[]) and user_id = any(${who}::int[])
@@ -205,6 +210,7 @@ export async function courseDetail(payload: Payload, courseId: number, period: A
   ])
   const lessons = ordered.map((lesson, index) => ({
     id: lesson.id, title: lesson.title, href: `/lessons/${lesson.slug}`, position: index + 1,
+    tasks: tasks.get(lesson.id) ?? [],
     completed: 0, viewed: 0, videoEnded: ended.get(lesson.id) ?? 0,
     questions: questions.get(lesson.id) ?? 0, notes: notes.get(lesson.id) ?? 0, drop: false, paused: 0,
     period: { opened: 0, completed: 0, helpful: 0, unhelpful: 0, questions: 0 },

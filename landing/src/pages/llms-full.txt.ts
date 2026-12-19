@@ -2,12 +2,12 @@ import type { APIRoute } from 'astro'
 
 import { AUTHOR_URL, MENTOR_SITE_URL, SITE_URL } from '../config'
 import {
-  AUDIENCE, BOOTCAMP_PATH, FACTS, FAQ, FORMAT_PATH, NOT_FOR, OFFER_PATH, PAGE_UPDATED, PAYMENT_PATH, PROGRAM, PROGRAM_PATH, QUALITY_PATH,
+  AUDIENCE, BOOTCAMP_PATH, FACTS, FAQ, FORMAT_PATH, NOT_FOR, OFFER_PATH, PAGE_UPDATED, PAYMENT_PATH, PROGRAM_PATH, QUALITY_PATH,
   SAMPLE_MANUAL, SUMMARY, WEEK_RHYTHM,
 } from '../data/bootcamp'
 import { COMPETENCIES, PROGRAM_WEEKS_DETAILED, QUESTIONS_TEXT, WEEK_STACK, weekAnchor, weekDates, weekWorkText } from '../data/bootcamp-program'
 import { REACT_BRIEF } from '../data/bootcamp-list'
-import { programWeeksLabel } from '../data/courses-feed'
+import { duration, nodeCalendar } from '../data/bootcamp-workload'
 
 /**
  * Всё о буткемпе одним файлом для ИИ-поиска: те же данные, что на страницах, плюс программа по
@@ -16,10 +16,10 @@ import { programWeeksLabel } from '../data/courses-feed'
 const url = (path: string) => new URL(path, SITE_URL).href
 
 const week = (item: (typeof PROGRAM_WEEKS_DETAILED)[number]) => [
-  `### Неделя ${item.number}. ${item.title}`,
+  `### Этап ${item.number}. ${item.title}`,
   '',
   `${item.subtitle}. ${item.number === 0 ? 'Неделя подготовки до старта' : `Встречи ${weekDates(item.number)}`}. ${weekWorkText(item)}. Технологии и темы: ${WEEK_STACK[item.number]?.join(', ')}. Подробно: ${url(PROGRAM_PATH)}#${weekAnchor(item.number)}`,
-  ...(item.task ? ['', `Задача недели: ${item.task}`] : []),
+  ...(item.task ? ['', `Задача этапа: ${item.task}`] : []),
   ...(item.outcomes.length ? ['', 'Чему научитесь:', ...item.outcomes.map((line) => `- ${line}`)] : []),
   ...(item.questions.length ? ['', 'Вопросы собеседования:', ...item.questions.map((line, index) => `${index + 1}. ${line}`)] : []),
 ].join('\n')
@@ -49,15 +49,15 @@ ${NOT_FOR.map((line) => `- ${line}`).join('\n')}
 
 ${WEEK_RHYTHM.map(({ when, what }) => `- ${when}: ${what}`).join('\n')}
 
-Работа недели сдаётся через merge request в GitLab курса. CI проверяет типы, линтер и тесты на Node.js 22 и 26, доверенная проверка запускает код на закрытых тестах в отдельной виртуальной машине, затем код читает наставник. Долг по неделе можно закрыть позже, до защиты; в середине потока запасная неделя без новой темы; один раз за программу можно взять паузу до 4 недель. Защита длится около 60 минут: демонстрация, вопросы по решениям, незнакомый сбой или изменение при наставнике и итог с паспортом навыков. Подробно: ${url(FORMAT_PATH)}
+Работа по каждому этапу сдаётся через merge request в GitLab курса. CI проверяет типы, линтер и тесты на Node.js 22 и 26, доверенная проверка запускает код на закрытых тестах в отдельной виртуальной машине, затем код читает наставник. Долг по неделе можно закрыть позже, до защиты; в середине потока запасная неделя без новой темы; один раз за программу можно взять паузу до 4 недель. Защита длится около 60 минут: демонстрация, вопросы по решениям, незнакомый сбой или изменение при наставнике и итог с паспортом навыков. Подробно: ${url(FORMAT_PATH)}
 
 ## Календарь потока
 
-${PROGRAM.map(({ dates, weeks, topic }) => `- ${dates}${weeks ? `, ${programWeeksLabel(weeks).toLowerCase()}` : ''}: ${topic}`).join('\n')}
+${nodeCalendar.map(({ dates, weeks, topic, total }) => `- ${dates}${weeks ? `, этапы ${weeks}` : ''}. ${topic}. Плановое время ${duration(total)}`).join('\n')}
 
 ## Программа по неделям
 
-Текст методичек курса: задача недели, чему вы научитесь и ${QUESTIONS_TEXT} собеседования. Ответы разбираются в методичках и на занятиях. Методичка недели 1 открыта целиком: ${url(SAMPLE_MANUAL.href)}
+Текст методичек курса: задача этапа, чему вы научитесь и ${QUESTIONS_TEXT} собеседования. Ответы разбираются в методичках и на занятиях. Методичка недели 1 открыта целиком: ${url(SAMPLE_MANUAL.href)}
 
 ${PROGRAM_WEEKS_DETAILED.map(week).join('\n\n')}
 

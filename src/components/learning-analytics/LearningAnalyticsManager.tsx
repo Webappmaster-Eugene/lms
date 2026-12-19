@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { apiFetch, readJson } from '@/lib/http-client'
 import { ANALYTICS_PERIODS, COURSE_PAUSE_DAYS, daysLabel, formatMinutes, share, type AnalyticsPeriod, type CourseDetail, type CoursesOverview } from '@/lib/learning-analytics'
 import { formatPercent, progressBarStyle } from '@/lib/progress-percent'
-import { Practice, WeeklyRetention } from './Participation'
+import { LinkedTasks, Practice, PracticeAccess, WeeklyRetention } from './Participation'
 import '../student-analytics/student-analytics.scss'
 
 const endpoint = '/api/manage/learning-analytics'
@@ -64,7 +64,7 @@ function Detail({ courseId, period, onClose }: { courseId: number; period: Analy
           </tr></thead>
           <tbody>{lessons.map((lesson) => <tr key={lesson.id} data-drop={lifetime ? lesson.drop : lesson.paused > 0 || lesson.period.unhelpful > 0}>
             <td>{lesson.position}</td>
-            <th scope="row"><Link href={lesson.href}>{lesson.title}</Link>{lifetime && lesson.drop && <small>Наибольшее снижение числа завершений</small>}</th>
+            <th scope="row"><Link href={lesson.href}>{lesson.title}</Link>{lesson.tasks?.length > 0 && <LinkedTasks tasks={lesson.tasks} />}{lifetime && lesson.drop && <small>Наибольшее снижение числа завершений</small>}</th>
             {lifetime ? <>
               <td><Share part={lesson.completed} whole={current.data?.started ?? 0} /></td>
               <td>{lesson.viewed}</td><td>{lesson.videoEnded}</td><td>{lesson.questions}</td><td>{lesson.notes}</td>
@@ -138,7 +138,14 @@ export function LearningAnalyticsManager() {
           </table>
         </div>}
       </section>
+      {data.courseChoices?.length > 0 && <label style={{ maxWidth: '100%' }}>Уроки и задачи курса
+        <select value={course ?? ''} style={{ maxWidth: '100%' }} onChange={(event) => setCourse(event.target.value ? Number(event.target.value) : null)}>
+          <option value="">Выберите курс, в том числе ещё не начатый</option>
+          {data.courseChoices.map((item) => <option value={item.id} key={item.id}>{item.title}</option>)}
+        </select>
+      </label>}
       {course !== null && <Detail key={`${course}:${period}`} courseId={course} period={period} onClose={() => setCourse(null)} />}
+      {roadmap === null && data.trainerCoverage && <PracticeAccess coverage={data.trainerCoverage} />}
       {data.weeklyReturn && <WeeklyRetention weeks={data.weeklyReturn} />}
       {roadmap === null && data.practice && <Practice tasks={data.practice} period={period} />}
       {data.unopened.length > 0 && <section className="student-analytics__section" aria-label="Открыты, но никто не начал">

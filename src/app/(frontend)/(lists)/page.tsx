@@ -1,4 +1,6 @@
 import { Suspense } from 'react'
+import { Skeleton } from '@/components/ui/Skeleton'
+import type { User } from '@/payload-types'
 import { WeeklyLearning } from '@/components/learning/WeeklyLearning'
 import type { Metadata } from 'next'
 import { getLearningRequest } from '@/server/learning-request'
@@ -29,11 +31,61 @@ export default async function DashboardPage() {
   const { payload, user, req } = await getLearningRequest()
 
   if (!user) return null
-  const policy = await getLearningAccess(payload, user, req)
-  const assignedCourses: Where = user.role === 'admin' ? {} : { id: { in: policy.accessibleCourseIds } }
+  // История применяет политику того же запроса. Карточки не задерживают
+  // первый экран, когда уже известна точная ссылка на последний урок.
+  const [policy, top] = await Promise.all([
+    getLearningAccess(payload, user, req),
+    loadDashboardTop({ payload, user, req }),
+  ])
+  const details = loadDashboardDetails({ payload, user, req, policy })
+  const fallback = top.learningCourses.length ? null : await details
+  return (
+    <div className="dashboard mx-auto min-h-[calc(100dvh-7rem)] max-w-5xl space-y-8 print:min-h-0">
+      <DashboardTop top={top} fallback={fallback} />
+      <Suspense fallback={<Skeleton label="Загружаем курсы и статистику…" shape="cards" count={3} />}>
+        <DashboardStats top={top} details={details} />
+        <Suspense fallback={null}><WeeklyLearning /></Suspense>
+        <DashboardDetails details={details} />
+      </Suspense>
+    </div>
+  )
+}
 
-  // Загружаем данные параллельно
-  const [roadmapDocs, courses, progressDocs, achievementsData, streakData, certificatesData, answers, learningCourses] = await Promise.all([
+type DashboardContext = Awaited<ReturnType<typeof getLearningRequest>> & {
+  user: User
+  policy: Awaited<ReturnType<typeof getLearningAccess>>
+}
+
+async function loadDashboardTop({ payload, user, req }: Omit<DashboardContext, 'policy'>) {
+  const [streakData, answers, learningCourses] = await Promise.all([
+    payload.find({
+      collection: 'streaks',
+      depth: 0,
+      where: { user: { equals: user.id } },
+      limit: 1,
+    }),
+    // Непрочитанные ответы ментора: прочитанными их отмечает ветка урока или «Мои вопросы».
+    payload.find({
+      collection: 'notifications',
+      where: {
+        user: { equals: user.id },
+        type: { equals: 'comment' },
+        isRead: { equals: false },
+        link: { like: '/lessons/' },
+      },
+      select: { title: true, message: true, link: true },
+      sort: ['-createdAt', 'id'],
+      limit: 3,
+      depth: 0,
+    }),
+    recentLearningCourses(payload, user, 6, req),
+  ])
+  return { user, streak: streakView(streakData.docs[0]), answers, learningCourses }
+}
+
+async function loadDashboardDetails({ payload, user, req, policy }: DashboardContext) {
+  const assignedCourses: Where = user.role === 'admin' ? {} : { id: { in: policy.accessibleCourseIds } }
+  const [roadmapDocs, courses, progressDocs, achievementsData, certificatesData] = await Promise.all([
     collectAllPages(
       ({ page, limit }) =>
         payload.find({
@@ -83,35 +135,13 @@ export default async function DashboardPage() {
       select: { achievement: true, unlockedAt: true },
       populate: { achievements: { title: true, description: true, pointsReward: true } },
     }),
-    payload.find({
-      collection: 'streaks',
-      depth: 0,
-      where: { user: { equals: user.id } },
-      limit: 1,
-    }),
     payload.count({
       collection: 'certificates',
       where: { user: { equals: user.id } },
     }),
-    // Непрочитанные ответы ментора: прочитанными их отмечает ветка урока или «Мои вопросы».
-    payload.find({
-      collection: 'notifications',
-      where: {
-        user: { equals: user.id },
-        type: { equals: 'comment' },
-        isRead: { equals: false },
-        link: { like: '/lessons/' },
-      },
-      select: { title: true, message: true, link: true },
-      sort: ['-createdAt', 'id'],
-      limit: 3,
-      depth: 0,
-    }),
-    recentLearningCourses(payload, user, 6, req),
   ])
 
   const completedLessons = progressDocs.length
-  const streak = streakView(streakData.docs[0])
   const certificatesCount = certificatesData.totalDocs ?? 0
 
   // Курсы ученика — по последней активности, а не первые в каталоге: иначе начатый
@@ -192,12 +222,22 @@ export default async function DashboardPage() {
     }
   })
 
-  // Продолжить — самый свежий из незаконченных курсов.
+  return { policy, completedLessons, achievementsData, certificatesCount, coursesWithProgress, hasStarted, roadmapDocs }
+}
+
+type DashboardParts = {
+  top: Awaited<ReturnType<typeof loadDashboardTop>>
+  details: ReturnType<typeof loadDashboardDetails>
+}
+
+function DashboardTop({ top, fallback }: { top: DashboardParts['top']; fallback: Awaited<DashboardParts['details']> | null }) {
+  const { user, streak, answers, learningCourses } = top
   const exactResume = learningCourses[0]
-  const resume = hasStarted ? coursesWithProgress.find((c) => c.next && c.completedCount < c.totalLessons) : undefined
+  // До появления истории показываем первый непройденный урок начатого курса.
+  const resume = fallback?.hasStarted ? fallback.coursesWithProgress.find(c => c.next && c.completedCount < c.totalLessons) : undefined
 
   return (
-    <div className="dashboard mx-auto max-w-5xl space-y-8">
+    <>
       {/* Приветствие */}
       <div>
         <h1 className="text-xl font-bold text-foreground sm:text-2xl">
@@ -263,23 +303,34 @@ export default async function DashboardPage() {
       )}
 
       <RecentLearningCourses entries={learningCourses} />
+    </>
+  )
+}
 
-      {/* Статистика — горизонтальный скролл на мобильных */}
-      <div
-        role="region"
-        aria-label="Статистика обучения"
-        tabIndex={0}
-        className="dashboard-stats flex gap-3 overflow-x-auto rounded-xl pb-2 scrollbar-hide focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:grid sm:grid-cols-5 sm:gap-4 sm:overflow-visible sm:pb-0"
-      >
-        <StatCard icon={BookOpen} color="info" value={completedLessons} label="Уроков" />
-        <StatCard icon={Star} color="warning" value={user.totalPoints ?? 0} label="Баллов" />
-        <StatCard icon={Flame} color="streak" value={streak.days} label="Дней подряд" />
-        <StatCard icon={Trophy} color="success" value={achievementsData.totalDocs} label="Достижений" />
-        <StatCard icon={Award} color="primary" value={certificatesCount} label="Сертификатов" />
-      </div>
+async function DashboardStats({ top, details }: DashboardParts) {
+  const { user, streak } = top
+  const { completedLessons, achievementsData, certificatesCount } = await details
+  // Статистика остаётся на месте, пока недельная сводка загружается независимо.
+  return (
+    <div
+      role="region"
+      aria-label="Статистика обучения"
+      tabIndex={0}
+      className="dashboard-stats flex gap-3 overflow-x-auto rounded-xl pb-2 scrollbar-hide focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:grid sm:grid-cols-5 sm:gap-4 sm:overflow-visible sm:pb-0"
+    >
+      <StatCard icon={BookOpen} color="info" value={completedLessons} label="Уроков" />
+      <StatCard icon={Star} color="warning" value={user.totalPoints ?? 0} label="Баллов" />
+      <StatCard icon={Flame} color="streak" value={streak.days} label="Дней подряд" />
+      <StatCard icon={Trophy} color="success" value={achievementsData.totalDocs} label="Достижений" />
+      <StatCard icon={Award} color="primary" value={certificatesCount} label="Сертификатов" />
+    </div>
+  )
+}
 
-      <Suspense fallback={null}><WeeklyLearning /></Suspense>
-
+async function DashboardDetails({ details }: Pick<DashboardParts, 'details'>) {
+  const { policy, coursesWithProgress, hasStarted, roadmapDocs, achievementsData } = await details
+  return (
+    <>
       {/* Мои курсы */}
       {coursesWithProgress.length === 0 && (
         <p className="rounded-xl border border-border bg-card p-5 text-muted-foreground">Обучение вам пока не назначено. Доступ выдаёт ментор: если вы его ждёте, напишите в разделе {HELP_LINK}.</p>
@@ -389,7 +440,7 @@ export default async function DashboardPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }
 

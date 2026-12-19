@@ -26,7 +26,10 @@ export default async function GuidesLayout({ children }: { children: React.React
             </header>
             <main className="flex-1 px-4 py-8 sm:px-8 sm:py-12">{children}</main>
             <footer className="border-t border-border px-4 py-6 text-center text-sm text-muted-foreground">
-              <a href="https://info.mentorcareer.ru" className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">Обучение и менторство MentorCareer</a>
+              <nav aria-label="Обучение в MentorCareer" className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+                <a href="https://info.mentorcareer.ru/" className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">Как пользоваться платформой</a>
+                <a href="https://info.mentorcareer.ru/bootcamp/" className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">Сравнить буткемпы Node.js и React + Next.js</a>
+              </nav>
             </footer>
           </div>
         </ThemeProvider>

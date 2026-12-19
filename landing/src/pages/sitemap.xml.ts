@@ -1,15 +1,11 @@
 import type { APIRoute } from 'astro'
 
 import { SITE_URL } from '../config'
-
-/** Генерируется при сборке: статичный файл забывали обновлять, и lastmod
- *  месяцами врал. Changefreq и priority Google игнорирует, поэтому их нет. */
-const PAGES = ['/', '/bootcamp/', '/bootcamp/nodejs/', '/bootcamp/nodejs/program/', '/bootcamp/nodejs/format/', '/bootcamp/nodejs/payment/', '/bootcamp/nodejs/offer/', '/bootcamp/nodejs/quality/', '/bootcamp/react-next/', '/bootcamp/react-next/program/', '/bootcamp/react-next/format/', '/bootcamp/react-next/payment/', '/bootcamp/react-next/offer/', '/bootcamp/react-next/quality/', '/bootcamp/react-next/sample/', '/privacy/', '/consent/'] as const
+import { PUBLIC_PAGES } from '../seo/public-pages'
 
 export const GET: APIRoute = () => {
-  const lastmod = new Date().toISOString().slice(0, 10)
-  const urls = PAGES.map(
-    (path) => `  <url>\n    <loc>${new URL(path, SITE_URL).href}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`,
+  const urls = Array.from(PUBLIC_PAGES,
+    ([path, lastmod]) => `  <url>\n    <loc>${new URL(path, SITE_URL).href}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`,
   ).join('\n')
 
   return new Response(

@@ -8,6 +8,8 @@ import * as leadForm from '../../landing/src/data/bootcamp-form'
 import { AUDIENCE, CONSENT_VERSION, COURSE_DESCRIPTION, ENTRY_REVIEW_DAYS, FACTS, FAQ, FORMATS, GROUP_LIMIT, LAST_CLASS, LOG, NOT_FOR, PAINS, PATH, PRICE, PROGRAM, PROGRAM_KEY, PROGRAM_WEEKS, REVIEW_DAYS, SAMPLE_MANUAL, SAMPLE_QUESTIONS, START_DAY, SUMMARY, WEEK_RHYTHM, WEEKS } from '../../landing/src/data/bootcamp'
 import { COMPETENCIES, INTERVIEW_QUESTIONS_TOTAL, PROGRAM_WEEKS_DETAILED, QUESTIONS_TEXT, WEEK_STACK, aboutHours, inlineCode, plural, weekDates } from '../../landing/src/data/bootcamp-program'
 import { AUTHOR_PROFILES, METRIKA_GOALS, METRIKA_ID } from '../../landing/src/config'
+import { PUBLIC_PAGES } from '../../landing/src/seo/public-pages'
+import { duration, nodeCalendar, nodePeak, reactCalendar, reactPeak } from '../../landing/src/data/bootcamp-workload'
 import { OPERATOR } from '../../landing/src/data/privacy'
 import screens from '../../landing/src/data/screens.json'
 
@@ -113,8 +115,7 @@ describe('лендинг буткемпа: тексты и путь недели
 
   // Страница-каталог отвечает только адресом со слешем: nginx и тестовый сервер уводят 301 с адреса без него.
   it('каждая страница из карты сайта перенаправляется со слешем и в nginx, и в тестовом сервере', () => {
-    const sitemap = readFileSync(landing('src/pages/sitemap.xml.ts'), 'utf8')
-    const pages = [...(sitemap.match(/const PAGES = \[([^\]]*)\]/)?.[1] ?? '').matchAll(/'\/([^']+)\/'/g)].map((match) => match[1] ?? '')
+    const pages = Array.from(PUBLIC_PAGES.keys()).filter((path) => path !== '/').map((path) => path.slice(1, -1))
     expect(pages).toEqual(expect.arrayContaining(['bootcamp/nodejs', 'bootcamp/nodejs/program', 'bootcamp/nodejs/format', 'bootcamp/nodejs/payment', 'bootcamp/nodejs/offer', 'bootcamp/nodejs/quality', 'privacy', 'consent']))
     const nginxPages = nginx.match(/location ~ \^\/\(([^)]*)\)\$/)?.[1]?.split('|') ?? []
     const serverPages = readFileSync(new URL('../../scripts/landing-server.mjs', import.meta.url), 'utf8').match(/url\.match\(\/\^\\\/\(([^)]*)\)/)?.[1]?.replaceAll('\\/', '/').split('|') ?? []
@@ -149,6 +150,26 @@ describe('лендинг буткемпа: тексты и путь недели
 })
 
 describe('лендинг буткемпа: программа по неделям и короткие факты', () => {
+  it('календарь учитывает все 42 этапа один раз, с подготовкой и встречами по условиям каждого потока', () => {
+    const stages = Array.from({ length: 21 }, (_, index) => index)
+    expect(nodeCalendar).toHaveLength(WEEKS + 1)
+    expect(reactCalendar).toHaveLength(12)
+    expect(nodeCalendar.flatMap(week => week.stages.map(stage => stage.number))).toEqual(stages)
+    expect(reactCalendar.flatMap(week => week.stages.map(stage => stage.number))).toEqual(stages)
+    expect(nodeCalendar[0].total).toBe(340)
+    expect(reactCalendar[0].stages[0].minutes).toBe(390)
+    for (const week of [...nodeCalendar.slice(1), ...reactCalendar]) {
+      expect(week.total - week.lessons).toBe(210)
+      expect(week.plan?.trim()).toBeTruthy()
+    }
+    expect(nodeCalendar.reduce((sum, week) => sum + week.total, 0)).toBe(351 * 60 + 20)
+    expect(reactCalendar.reduce((sum, week) => sum + week.total, 0)).toBe(328 * 60 + 30)
+    expect(duration(nodePeak)).toBe('35 ч 10 мин')
+    expect(duration(reactPeak)).toBe('31 ч 30 мин')
+    expect(SUMMARY).toContain(duration(nodePeak))
+    expect(FACTS.find(fact => fact.term === 'Нагрузка')?.value).toContain(duration(nodePeak))
+  })
+
   it('выгрузка методичек: недели 0-20 подряд, у каждой теги, результаты и вопросы', () => {
     expect(PROGRAM_WEEKS_DETAILED.map((week) => week.number)).toEqual(Array.from({ length: PROGRAM_WEEKS + 1 }, (_, index) => index))
     for (const week of PROGRAM_WEEKS_DETAILED) {

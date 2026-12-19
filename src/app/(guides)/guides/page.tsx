@@ -5,19 +5,24 @@ import Link from 'next/link'
 import { CheckCircle2, Clock, Compass, Globe } from 'lucide-react'
 import { HELP_LINK, LockedSection } from '@/components/access/LockedSection'
 import { collectAllPages } from '@/lib/paginate'
+import { guideRobots } from '@/lib/guide-seo'
 import { guideIsNew } from '@/lib/guides'
 import { learningRelationId } from '@/lib/learning-access'
 import { cn, formatDate } from '@/lib/utils'
 import { getLearningRequest } from '@/server/learning-request'
 import { OG_IMAGE, SITE_NAME, siteUrl } from '@/lib/site-metadata'
 
-export const metadata: Metadata = {
+const catalogMetadata: Metadata = {
   title: 'Гайды',
   description: 'Практические гайды MentorCareer: карьера в IT, работа с ИИ и разработка. Открытые инструкции для чтения и пересылки.',
   alternates: { canonical: new URL('/guides', siteUrl()).toString() },
-  robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
   openGraph: { type: 'website', title: 'Гайды MentorCareer', description: 'Практические инструкции: карьера, работа с ИИ и разработка.', url: new URL('/guides', siteUrl()).toString(), siteName: SITE_NAME, locale: 'ru_RU', images: [OG_IMAGE] },
   twitter: { card: 'summary_large_image', title: 'Гайды MentorCareer', description: 'Практические инструкции: карьера, работа с ИИ и разработка.', images: [OG_IMAGE.url] },
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { user } = await getLearningRequest()
+  return { ...catalogMetadata, robots: guideRobots(!user) }
 }
 
 type Props = {

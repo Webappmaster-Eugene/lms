@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css'
 import { MENTOR_SITE_URL, ORGANIZATION_ID, ORGANIZATION_PROFILES, SITE_URL, YANDEX_VERIFICATION, BING_VERIFICATION } from '../config'
+import { PUBLIC_PAGES } from '../seo/public-pages'
 import { FAQ } from '../data/faq'
 
 interface Props {
@@ -19,8 +20,7 @@ const {
 const canonicalUrl = new URL(Astro.url.pathname, SITE_URL).href
 const ogImage = new URL('/og.png', SITE_URL).href
 const ogImageAlt = list ? 'MentorCareer' : 'Инструкция MentorCareer: как пользоваться платформой обучения'
-// Дата сборки: страница статическая и меняется только выкатом, как и lastmod в sitemap.xml.
-const dateModified = new Date().toISOString()
+const dateModified = PUBLIC_PAGES.get(Astro.url.pathname)
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [

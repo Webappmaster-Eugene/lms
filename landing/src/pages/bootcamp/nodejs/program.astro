@@ -3,15 +3,19 @@ import BootcampLayout from '../../../layouts/BootcampLayout.astro'
 import BootcampFooter from '../../../components/BootcampFooter.astro'
 import BootcampHeader from '../../../components/BootcampHeader.astro'
 import { SITE_URL } from '../../../config'
-import { BOOTCAMP_PATH, COURSE_NAME, FORMAT_PATH, PROGRAM, PROGRAM_PATH, PROGRAM_WEEKS, SAMPLE_MANUAL, WEEKS } from '../../../data/bootcamp'
+import { BOOTCAMP_PATH, COURSE_NAME, FORMAT_PATH, PROGRAM_PATH, PROGRAM_WEEKS, SAMPLE_MANUAL, WEEKS } from '../../../data/bootcamp'
 import { COMPETENCIES, PROGRAM_WEEKS_DETAILED, QUESTIONS_TEXT, WEEK_STACK, inlineCode, plainText, weekAnchor, weekDates, weekWorkText } from '../../../data/bootcamp-program'
 
+import { duration, nodeCalendar, nodePeak } from '../../../data/bootcamp-workload'
+
+const earlyReading = PROGRAM_WEEKS_DETAILED[1].readingMinutes
+
 // Текст недель - выгрузка методичек (data/bootcamp-program.json), страница его не переписывает.
-const title = `Программа буткемпа Node.js: ${PROGRAM_WEEKS} недель и ${QUESTIONS_TEXT} собеседования`
+const title = `Программа буткемпа Node.js: ${WEEKS} недель и ${PROGRAM_WEEKS} этапов`
 const description = `Программа буткемпа Node.js по неделям: задачи сервиса проката, навыки, стек от Fastify и PostgreSQL до Kafka и ClickHouse и ${QUESTIONS_TEXT} собеседования.`
 const pageUrl = new URL(PROGRAM_PATH, SITE_URL).href
 const courseId = `${new URL(BOOTCAMP_PATH, SITE_URL).href}#course`
-const weekName = (number: number, weekTitle: string) => `Неделя ${number}. ${weekTitle}`
+const weekName = (number: number, weekTitle: string) => `Этап ${number}. ${weekTitle}`
 const competencyWeeks = (code: string) => PROGRAM_WEEKS_DETAILED.filter((week) => week.competencies.includes(code)).map((week) => week.number)
 const schema = [
   {
@@ -28,22 +32,41 @@ const schema = [
   },
 ]
 ---
-<BootcampLayout title={title} description={description} crumb="Программа по неделям" schema={schema} ogImage="/bootcamp/og-nodejs-program.png" ogImageAlt={`Программа буткемпа Node.js: ${PROGRAM_WEEKS} учебных недель и ${QUESTIONS_TEXT} собеседования`}>
+<BootcampLayout title={title} description={description} crumb="Программа по неделям" schema={schema} ogImage="/bootcamp/og-nodejs-program.png" ogImageAlt={`Программа буткемпа Node.js: ${PROGRAM_WEEKS} этапов и ${QUESTIONS_TEXT} собеседования`}>
   <BootcampHeader />
   <main id="main" class="bc-doc bc-program-page">
     <h1>Программа буткемпа Node.js по неделям</h1>
-    <p class="bc-lede-doc">{PROGRAM_WEEKS} учебных недель, которые поток проходит за {WEEKS} календарных: обычно по две за календарную неделю. Все недели строят один сервис, backend проката инструментов: от импорта каталога и HTTP API до оплаты без двойных списаний, очередей, Kafka, аналитики на ClickHouse, нагрузочных замеров и защиты проекта.</p>
-    <p>Ниже по каждой неделе: какую задачу решает сервис проката, чему вы научитесь и какие вопросы по теме задают на собеседованиях, всего {QUESTIONS_TEXT}. Текст взят из методичек курса. Ответы на вопросы разбираются в методичках и на занятиях. Как устроены встречи, сдача работ и защита, описано на странице <a href={FORMAT_PATH}>«Как проходит обучение»</a>.</p>
+    <p class="bc-lede-doc">За {WEEKS} календарных недель вы разработаете один сервис проката. Начнёте с импорта каталога и HTTP API, добавите бронирование, оплату и аналитику, проверите сервис под нагрузкой и защитите проект.</p>
+    <p>В методичках и GitLab {PROGRAM_WEEKS} учебных недель. Здесь мы называем их этапами. Обычно за календарную неделю вы проходите два этапа и сдаёте две отдельные работы. Подготовка проходит до старта.</p>
 
     <h2 id="calendar">Календарь потока</h2>
-    <table class="bc-program">
-      <caption class="sr-only">Календарь потока: даты встреч, учебные недели программы и темы</caption>
-      <thead><tr><th scope="col">Даты</th><th scope="col">Недели</th><th scope="col">Что изучаем на проекте</th></tr></thead>
-      <tbody>{PROGRAM.map(({ dates, weeks, topic }) => <tr><th scope="row">{dates}</th><td class="bc-program-weeks">{weeks}</td><td>{topic}</td></tr>)}</tbody>
-    </table>
+    <p>В плотные недели планируйте до <strong>{duration(nodePeak)}</strong>. Время в календаре включает чтение, код, тесты, исправления, самопроверку с разбором ответов и две встречи. Во вторник занятие длится 2 часа, в четверг 1 ч 30 мин. Начало в 20:00 по Москве.</p>
+    <p>Если хотите разгрузить первую неделю, после настройки окружения прочитайте <a href={SAMPLE_MANUAL.href}>открытую методичку этапа 01</a>. Тогда подготовка займёт около {duration(nodeCalendar[0].total + earlyReading)}, а первая неделя со встречами около {duration(nodeCalendar[1].total - earlyReading)}. В календаре ниже чтение учтено в первой неделе.</p>
+    <p>Начинайте первый этап пары, когда откроются материалы. Отправьте работу на проверку сразу после тестов. Пока ждёте ревью, прочитайте вторую методичку и подготовьте примеры для проверки. Если следующему заданию нужен код из первой работы, дождитесь слияния или уточните порядок у наставника. Пятница остаётся рекомендуемым днём сдачи.</p>
 
-    <nav class="bc-toc" aria-label="Недели программы">
-      <h2 id="weeks">Недели программы</h2>
+    <ol class="study-plan" role="list">
+      {nodeCalendar.map(({ dates, weeks, stages, plan, lessons, total }, index) => (
+        <li>
+          <div class="study-slot">
+            <strong>{index ? `Неделя ${index}` : 'Подготовка'}</strong>
+            <span>{dates}</span>
+            <strong>{duration(total)}</strong>
+          </div>
+          <div>
+            {stages.map(stage => <a class="stage-link" href={`#${weekAnchor(stage.number)}`}>{String(stage.number).padStart(2, '0')}. {stage.title} ({duration(stage.minutes)})</a>)}
+            {!weeks && <strong>Резерв без новой темы</strong>}
+            <p>{plan}</p>
+            {index > 0 && <p class="bc-week-meta">{weeks ? `На уроки отведите ${duration(lessons)}, на встречи 3 ч 30 мин.` : 'Указано время двух консультаций. Время на оставшиеся задания зависит от ваших работ.'}</p>}
+            {weeks === '20' && <p>Защиты проходят по записи до 14 мая. Час на защиту входит во время этапа 20.</p>}
+          </div>
+        </li>
+      ))}
+    </ol>
+    <p>Это оценка по материалам курса. Если часть задания сделали на встрече, второй раз учитывать это время не нужно. <a href={`${FORMAT_PATH}#time`}>Как спланировать работу и ревью</a>.</p>
+
+    <nav class="bc-toc" aria-label="Этапы программы">
+      <h2 id="weeks">Этапы программы</h2>
+      <p>Здесь собраны задачи, навыки и {QUESTIONS_TEXT} собеседования из методичек курса.</p>
       <ol>
         {PROGRAM_WEEKS_DETAILED.map((week) => <li><a href={`#${weekAnchor(week.number)}`}><span>{week.number}</span>{week.title}</a></li>)}
       </ol>
@@ -56,10 +79,10 @@ const schema = [
         <p class="bc-week-meta">
           {week.number === 0 ? 'Неделя подготовки до старта' : `Встречи ${weekDates(week.number)}`}. {weekWorkText(week)}.
         </p>
-        <ul class="bc-tags" aria-label="Технологии и темы недели">{WEEK_STACK[week.number]?.map((tag) => <li>{tag}</li>)}</ul>
+        <ul class="bc-tags" aria-label="Технологии и темы этапа">{WEEK_STACK[week.number]?.map((tag) => <li>{tag}</li>)}</ul>
         {week.task && (
           <>
-            <h3>Задача недели</h3>
+            <h3>Задача этапа</h3>
             <p>{inlineCode(week.task).map((part) => (part.code ? <code>{part.text}</code> : part.text))}</p>
           </>
         )}
@@ -75,15 +98,15 @@ const schema = [
             <ol class="bc-list">{week.questions.map((item) => <li>{inlineCode(item).map((part) => (part.code ? <code>{part.text}</code> : part.text))}</li>)}</ol>
           </>
         )}
-        <a class="bc-week-top" href="#weeks">К списку недель</a>
+        <a class="bc-week-top" href="#calendar">К календарю</a>
       </section>
     ))}
 
     <h2 id="skills">Навыки, которые вы подтвердите на защите</h2>
-    <p>После защиты вы получаете паспорт навыков. В нём перечислены умения, которые вы показали на своём проекте, и у каждого есть ссылка на тест, merge request или отчёт. Ниже все {Object.keys(COMPETENCIES).length} навыков курса и недели, на которых их разбираем.</p>
+    <p>После защиты вы получаете паспорт навыков. В нём перечислены умения, которые вы показали на своём проекте, и у каждого есть ссылка на тест, merge request или отчёт. Ниже все {Object.keys(COMPETENCIES).length} навыков курса и этапы, на которых их разбираем.</p>
     <table class="bc-skills">
-      <caption class="sr-only">Навыки паспорта и недели программы</caption>
-      <thead><tr><th scope="col">Навык</th><th scope="col">Недели</th></tr></thead>
+      <caption class="sr-only">Навыки паспорта и этапы программы</caption>
+      <thead><tr><th scope="col">Навык</th><th scope="col">Этапы</th></tr></thead>
       <tbody>{Object.entries(COMPETENCIES).map(([code, { title: skill }]) => <tr><td>{skill}</td><td>{competencyWeeks(code).join(', ')}</td></tr>)}</tbody>
     </table>
 
@@ -98,3 +121,17 @@ const schema = [
   </main>
   <BootcampFooter />
 </BootcampLayout>
+
+<style>
+  .study-plan { padding: 0; list-style: none; }
+  .study-plan li { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+  .study-slot { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+  .study-slot span { color: var(--muted); font-size: 15px; }
+  .study-slot strong:last-child { color: var(--accent); }
+  .stage-link { display: block; padding: 4px 0; text-underline-offset: 3px; overflow-wrap: anywhere; }
+  .study-plan li p { margin-top: 6px; }
+  @media (max-width: 640px) {
+    .study-plan li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .study-slot { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  }
+</style>

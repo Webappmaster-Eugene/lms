@@ -2,6 +2,7 @@
 import '../styles/bootcamp.css'
 import { MENTOR_SITE_URL, ORGANIZATION_ID, ORGANIZATION_PROFILES, SITE_URL } from '../config'
 import { BOOTCAMP_PATH, PAGE_UPDATED, PRIVACY_PATH } from '../data/bootcamp'
+import { PUBLIC_PAGES } from '../seo/public-pages'
 import type { BootcampNavigation } from '../data/bootcamp-navigation'
 
 interface Props {
@@ -19,7 +20,7 @@ interface Props {
 }
 
 const { title, description, schema = [], noindex = false, crumb, navigation, ogImage: ogPath = `/bootcamp/og-nodejs.png?v=${PAGE_UPDATED.iso}`, ogImageAlt = 'Буткемп Node.js: backend сервиса проката за 12 недель, предзапись на поток' } = Astro.props
-const updated = navigation?.updated ?? PAGE_UPDATED
+const dateModified = PUBLIC_PAGES.get(Astro.url.pathname)
 const bootcampTitle = navigation?.title ?? 'Буткемп Node.js'
 const bootcampPath = navigation?.path ?? BOOTCAMP_PATH
 const canonicalUrl = new URL(Astro.url.pathname, SITE_URL).href
@@ -30,7 +31,7 @@ const jsonLd = {
     { '@type': 'Organization', '@id': ORGANIZATION_ID, name: 'MentorCareer', url: `${MENTOR_SITE_URL}/`, sameAs: ORGANIZATION_PROFILES, logo: { '@type': 'ImageObject', url: new URL('/logo.png', SITE_URL).href, width: 512, height: 512 } },
     // Тот же узел, что у главной (Layout.astro): страницы буткемпа - часть сайта info.mentorcareer.ru.
     { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: 'MentorCareer - инструкция', url: SITE_URL, inLanguage: 'ru', publisher: { '@id': ORGANIZATION_ID } },
-    { '@type': 'WebPage', '@id': `${canonicalUrl}#webpage`, name: title, description, url: canonicalUrl, inLanguage: 'ru', dateModified: updated.iso, isPartOf: { '@id': `${SITE_URL}/#website` }, publisher: { '@id': ORGANIZATION_ID } },
+    { '@type': 'WebPage', '@id': `${canonicalUrl}#webpage`, name: title, description, url: canonicalUrl, inLanguage: 'ru', dateModified, isPartOf: { '@id': `${SITE_URL}/#website` }, publisher: { '@id': ORGANIZATION_ID } },
     ...(crumb ? [{
       '@type': 'BreadcrumbList', '@id': `${canonicalUrl}#breadcrumbs`,
       itemListElement: [

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, type RefObject } from 'react'
+import { contentKey } from '@/lib/content-management/keys'
 import { useLessonLearning } from '@/components/lesson/LessonLearningProvider'
 import { playbackInterval, type VideoInterval, type VideoSample } from '@/lib/learning-engagement'
 
@@ -23,7 +24,7 @@ export function useVideoEngagement(ref: RefObject<HTMLVideoElement | null>, vide
       if (ranges.length && duration && duration > 0) {
         const intervals = ranges.flatMap(([start, end]): VideoInterval[] => start < duration ? [[start, Math.min(end, duration)]] : [])
         if (intervals.length) {
-          const key = crypto.randomUUID()
+          const key = contentKey()
           pending.set(key, { key, duration, intervals, at: batchStarted })
         }
       }

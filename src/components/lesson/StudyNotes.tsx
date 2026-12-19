@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { BookOpenText, ChevronDown } from 'lucide-react'
 
+import { restoreStudyLink } from '@/lib/study-notes-link'
 import { lessonMarkdownOutline } from '@/lib/lesson-markdown'
 import { lessonNotesReadingMinutes } from '@/lib/lesson-notes'
 import { pluralize } from '@/lib/utils'
@@ -68,6 +69,7 @@ export function StudyNotesSection({ markdown, ordinal = 1 }: { markdown: string;
       requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView())
     }
     const element = body.current
+    restoreStudyLink()
     followHash()
     window.addEventListener('hashchange', followHash)
     if (anchor === STUDY_NOTES_ANCHOR) window.addEventListener(OPEN_EVENT, reveal)

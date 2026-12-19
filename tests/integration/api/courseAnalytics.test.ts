@@ -3,9 +3,10 @@ import { createLocalReq, type Payload } from 'payload'
 
 import { GET } from '@/app/api/manage/learning-analytics/route'
 import { saveTrainerProgress } from '@/lib/trainer/save-progress'
+import { getTrainerAccess } from '@/server/trainer-access'
 import { courseDetail, coursesOverview } from '@/server/course-analytics'
 import { median, type CourseDetail, type CoursesOverview } from '@/lib/learning-analytics'
-import { createAdmin, createCourseTree, createStudent, createSumTask, getTestPayload, login, uid, type CourseTree, type TestUser } from '../helpers/payload'
+import { createAdmin, createCourseTree, createStudent, createSumTask, createTopic, getTestPayload, login, uid, type CourseTree, type TestUser } from '../helpers/payload'
 
 let payload: Payload
 let admin: TestUser
@@ -188,5 +189,65 @@ describe('участие в занятиях', () => {
     await attempt(fast, true)
     const data = await overview('period=7')
     expect(data.practice.find((row) => row.title === task.title)).toMatchObject({ submitted: 2, unsolved: 1, repeated: 1 })
+  })
+})
+
+describe('практика и доступ к ней', () => {
+  it('показывает только действующие аккаунты, учитывает задания по назначению и не меняет права', async () => {
+    const topic = await createTopic(payload, { category: 'sql', assignedOnly: true })
+    const task = await createSumTask(payload, { topic: topic.id })
+    const noTasks = await createStudent(payload, { trainerAccessMode: 'assigned', learningCatalogVisibility: 'catalog' })
+    const off = await createStudent(payload, { trainerAccessMode: 'disabled' })
+    const inactive = await createStudent(payload, { trainerAccessMode: 'disabled', isActive: false })
+    const frozen = await createStudent(payload, { trainerAccessMode: 'disabled' })
+    const testOnly = await createStudent(payload, { trainerAccessMode: 'disabled', isTestStudent: true })
+    try {
+      await payload.create({ collection: 'account-freezes', data: { user: frozen.id, startsAt: new Date(Date.now() - 60_000).toISOString(), endsAt: null, reason: 'vacation', automatic: false }, overrideAccess: true, context: { syncAccountFreezes: true } })
+      const before = (await overview()).trainerCoverage
+      const zero = before?.withoutTasks.map((student) => student.id)
+      expect(zero).toContain(noTasks.id)
+      expect(zero).toContain(off.id)
+      for (const hidden of [inactive, frozen, testOnly, admin]) expect(zero).not.toContain(hidden.id)
+      expect((await getTrainerAccess(payload, noTasks)).accessibleTaskIds).toEqual([])
+      expect(before?.assignedSqlTasks).toBeGreaterThanOrEqual(1)
+      expect(before?.withTasks).toBe(Number(before?.students) - Number(zero?.length))
+      await payload.create({ collection: 'learning-access-grants', req: await createLocalReq({ user: admin }, payload), data: {
+        user: noTasks.id, target: { relationTo: 'trainer-topics', value: topic.id }, effect: 'allow', ruleKey: 'server-generated',
+      } })
+      expect((await getTrainerAccess(payload, noTasks)).accessibleTaskIds).toEqual([task.id])
+      const after = (await overview()).trainerCoverage
+      expect(after?.withTasks).toBe(Number(before?.withTasks) + 1)
+      expect(after?.withSql).toBe(Number(before?.withSql) + 1)
+      expect(after?.withoutTasks.some((student) => student.id === noTasks.id)).toBe(false)
+      expect((await overview(`roadmap=${tree.roadmap.id}`)).trainerCoverage).toBeNull()
+      expect((await GET(request('', await login(payload, noTasks)))).status).toBe(403)
+    } finally {
+      for (const user of [noTasks, off, inactive, frozen, testOnly]) await payload.delete({ collection: 'users', id: user.id })
+    }
+  })
+
+  it('связывает урок с опубликованными задачами по ссылкам, проверяя точное совпадение темы и задачи', async () => {
+    const course = await createCourseTree(payload, { lessons: 1 })
+    const topic = await createTopic(payload, { assignedOnly: true })
+    const task = await createSumTask(payload, { topic: topic.id })
+    const hidden = await createSumTask(payload, { topic: topic.id, isPublished: false })
+    const extra = await createSumTask(payload, { topic: topic.id })
+    const href = `/trainer/${topic.slug}/${task.slug}`
+    const extraHref = `/trainer/${topic.slug}/${extra.slug}`
+    await payload.update({ collection: 'lessons', id: course.lessons[0].id, data: { content: [
+      { blockType: 'markdown', markdown: [
+        `[Задача](${href})`, `[Ещё раз](${href})`,
+        `[Черновик](/trainer/${topic.slug}/${hidden.slug})`,
+        `[Другая тема](/trainer/bad-topic/${task.slug})`,
+      ].join('\n') },
+      { blockType: 'link', title: 'Вторая задача', url: extraHref },
+    ] } })
+    const detail = await courseDetail(payload, course.course.id)
+    expect(detail?.lessons[0].tasks).toHaveLength(2)
+    expect(detail?.lessons[0].tasks).toEqual(expect.arrayContaining([
+      { title: task.title, href, assignedOnly: true }, { title: extra.title, href: extraHref, assignedOnly: true },
+    ]))
+    await payload.update({ collection: 'trainer-topics', id: topic.id, data: { isPublished: false } })
+    expect((await courseDetail(payload, course.course.id))?.lessons[0].tasks).toEqual([])
   })
 })

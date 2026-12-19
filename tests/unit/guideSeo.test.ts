@@ -19,6 +19,12 @@ describe('SEO публичных гайдов', () => {
     }
   })
 
+  it('персональная версия публичной статьи сохраняет canonical, но закрыта от индексации', () => {
+    const metadata = guideSeo({ ...guide, isPublic: true, isPublished: true }, { personalized: true })
+    expect(metadata.robots).toEqual({ index: false, follow: false, googleBot: { index: false, follow: false } })
+    expect(metadata.alternates?.canonical).toBe('https://learn.mentorcareer.ru/guides/harness-maintenance')
+  })
+
   it('структурированные данные сохраняют текст и не позволяют закрыть script из CMS', () => {
     const data = guideStructuredData({ ...guide, title: '</script><script>alert(1)</script>' })
     expect(data).not.toContain('<')

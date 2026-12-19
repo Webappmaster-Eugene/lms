@@ -3,15 +3,19 @@ import { metaDescription, OG_IMAGE, SITE_NAME, siteUrl } from '@/lib/site-metada
 
 type SeoGuide = { title: string; summary: string; slug: string; isPublic?: boolean | null; isPublished?: boolean | null; announcedAt?: string | null; updatedAt: string }
 
-export function guideSeo(guide: SeoGuide): Metadata {
-  const index = guide.isPublic === true && guide.isPublished === true
+export function guideRobots(index: boolean) {
+  return { index, follow: index, googleBot: { index, follow: index } }
+}
+
+export function guideSeo(guide: SeoGuide, { personalized = false } = {}): Metadata {
+  const isPublic = guide.isPublic === true && guide.isPublished === true
   const description = metaDescription(guide.summary)
   const url = new URL(`/guides/${encodeURIComponent(guide.slug)}`, siteUrl()).toString()
   return {
     title: guide.title,
     description,
-    robots: { index, follow: index, googleBot: { index, follow: index } },
-    ...(index && {
+    robots: guideRobots(isPublic && !personalized),
+    ...(isPublic && {
       alternates: { canonical: url },
       openGraph: { type: 'article', locale: 'ru_RU', siteName: SITE_NAME, title: guide.title, description, url, images: [OG_IMAGE], publishedTime: guide.announcedAt ?? undefined, modifiedTime: guide.updatedAt },
       twitter: { card: 'summary_large_image', title: guide.title, description, images: [OG_IMAGE.url] },

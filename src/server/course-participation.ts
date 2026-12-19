@@ -2,7 +2,12 @@ import 'server-only'
 
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
-import { COURSE_PAUSE_DAYS, weeklyReturns, weekStarts, type PracticeDifficulty } from '@/lib/learning-analytics'
+import remarkParse from 'remark-parse'
+import remarkGfm from 'remark-gfm'
+import { unified } from 'unified'
+import type { LearningGrant } from '@/lib/learning-access'
+import { buildTrainerAccess, type TrainerAccessMode } from '@/lib/trainer-access'
+import { COURSE_PAUSE_DAYS, weeklyReturns, weekStarts, type PracticeDifficulty, type TrainerCoverage, type LessonPractice } from '@/lib/learning-analytics'
 
 type Db = { execute: (query: ReturnType<typeof sql>) => Promise<unknown> }
 async function rows<T>(payload: Payload, query: ReturnType<typeof sql>) {
@@ -84,4 +89,101 @@ export async function practiceDifficulty(payload: Payload, who: string, since: s
     where task.is_published and topic.is_published group by task.id, topic.slug
     order by repeated desc, unsolved desc, submitted desc, task.id limit 10
   `)
+}
+
+type ActiveStudent = { id: number; name: string; mode: TrainerAccessMode }
+type PublishedTask = { id: number; topic: number; sql: boolean; restricted: boolean }
+
+/** На входе только опубликованные задачи опубликованных тем. Видимость каталога не означает доступ к решению. */
+export function summarizeTrainerCoverage(students: ActiveStudent[], tasks: PublishedTask[], grants: Map<number, LearningGrant[]>, now: number): TrainerCoverage {
+  const topics = new Map(tasks.map((task) => [task.topic, { id: task.topic, assignedOnly: task.restricted, isPublished: true }]))
+  const metadata = { topics: [...topics.values()], tasks: tasks.map(({ id, topic }) => ({ id, topic, isPublished: true })) }
+  const sqlIds = new Set(tasks.filter((task) => task.sql).map((task) => task.id))
+  const result: TrainerCoverage = {
+    students: students.length, withTasks: 0, withSql: 0, withoutTasks: [],
+    tasks: tasks.length, sqlTasks: sqlIds.size, assignedSqlTasks: tasks.filter((task) => task.sql && task.restricted).length,
+  }
+  for (const student of students) {
+    const { accessibleTaskIds } = buildTrainerAccess(
+      { id: student.id, role: 'student', isActive: true, trainerAccessMode: student.mode },
+      grants.get(student.id) ?? [], metadata, now,
+    )
+    if (accessibleTaskIds.length) result.withTasks++
+    else result.withoutTasks.push(student)
+    if (accessibleTaskIds.some((id) => sqlIds.has(id))) result.withSql++
+  }
+  return result
+}
+
+/** Активность учётки и действующие заморозки проверяются на момент отчёта, независимо от периода отправок. */
+export async function trainerCoverage(payload: Payload, now: number) {
+  const stamp = new Date(now).toISOString()
+  type GrantRow = { user_id: number; effect: 'allow' | 'deny'; topic: number | null; task: number | null; starts_at: string | null; expires_at: string | null }
+  const [students, tasks, rules] = await Promise.all([
+    rows<ActiveStudent>(payload, sql`
+      select u.id, trim(concat_ws(' ',u.first_name,u.last_name)) as name,
+        coalesce(case when p.id is null then u.trainer_access_mode::text else p.trainer_mode::text end, 'all') as mode
+      from users u left join learning_access_policies p on p.user_id = u.id
+      where coalesce(p.role::text,u.role::text) = 'student' and u.is_active is true and not coalesce(u.is_test_student,false)
+        and not exists (select 1 from account_freezes f where f.user_id = u.id and f.starts_at <= ${stamp}::timestamptz
+          and (f.ends_at is null or f.ends_at > ${stamp}::timestamptz))
+      order by u.last_name,u.first_name,u.id`),
+    rows<PublishedTask>(payload, sql`
+      select t.id,t.topic_id as topic,p.category = 'sql' as "sql",coalesce(p.assigned_only,false) as restricted
+      from trainer_tasks t join trainer_topics p on p.id = t.topic_id where t.is_published and p.is_published`),
+    rows<GrantRow>(payload, sql`
+      select g.user_id,g.effect,g.starts_at,g.expires_at,r.trainer_topics_id as topic,r.trainer_tasks_id as task
+      from learning_access_grants g join learning_access_grants_rels r on r.parent_id = g.id
+      where r.path = 'target' and (r.trainer_tasks_id is not null or r.trainer_topics_id is not null)`),
+  ])
+  const grants = new Map<number, LearningGrant[]>()
+  for (const rule of rules) {
+    const list = grants.get(rule.user_id) ?? []
+    list.push({
+      target: rule.task === null ? { relationTo: 'trainer-topics', value: rule.topic } : { relationTo: 'trainer-tasks', value: rule.task },
+      effect: rule.effect, startsAt: rule.starts_at, expiresAt: rule.expires_at,
+    })
+    grants.set(rule.user_id, list)
+  }
+  return summarizeTrainerCoverage(students, tasks, grants, now)
+}
+
+const parser = unified().use(remarkParse).use(remarkGfm)
+type LinkNode = { type: string; url?: string; children?: LinkNode[] }
+
+/** Ссылки из программы урока, включая раздел «Практика» курса SQL. Примеры кода и обычный текст не считаются. */
+export function lessonTaskPaths(markdown: string): string[] {
+  const paths: string[] = []
+  function visit(node: LinkNode) {
+    if (node.type === 'link' && node.url?.startsWith('/trainer/')) paths.push(node.url)
+    node.children?.forEach(visit)
+  }
+  visit(parser.parse(markdown))
+  return paths
+}
+
+export async function lessonPractice(payload: Payload, ids: string) {
+  const blocks = await rows<{ lesson: number; url: string | null; markdown: string | null }>(payload, sql`
+    select _parent_id as lesson, url, null as markdown from lessons_blocks_link
+      where _parent_id = any(${ids}::int[]) and url like '/trainer/%'
+    union all
+    select _parent_id, null, markdown from lessons_blocks_markdown
+      where _parent_id = any(${ids}::int[]) and markdown like '%/trainer/%'
+  `)
+  const result = new Map<number, LessonPractice[]>()
+  if (!blocks.length) return result
+  const tasks = await rows<LessonPractice>(payload, sql`
+    select t.title,'/trainer/' || p.slug || '/' || t.slug as href,coalesce(p.assigned_only,false) as "assignedOnly"
+    from trainer_tasks t join trainer_topics p on p.id = t.topic_id where t.is_published and p.is_published`)
+  const byHref = new Map(tasks.map((task) => [task.href, task]))
+  for (const block of blocks) {
+    const links = block.url ? [block.url] : lessonTaskPaths(block.markdown ?? '')
+    const linked = result.get(block.lesson) ?? []
+    for (const href of links) {
+      const task = byHref.get(href.split(/[?#]/, 1)[0])
+      if (task && !linked.includes(task)) linked.push(task)
+    }
+    result.set(block.lesson, linked)
+  }
+  return result
 }

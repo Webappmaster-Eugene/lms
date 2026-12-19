@@ -17,7 +17,9 @@ vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('404') }, 
 vi.mock('@/components/ui/Toast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 vi.mock('@/components/lesson/LessonComments', () => ({ LessonComments: () => null }))
 vi.mock('@/components/lesson/CompletionButton', () => ({
-  CompletionButton: ({ completesCourse }: { completesCourse: boolean }) => <button>{completesCourse ? 'Завершить курс' : 'Завершить урок'}</button>,
+  CompletionButton: ({ completesCourse, isCompleted, progressId }: { completesCourse: boolean; isCompleted: boolean; progressId?: string }) => (
+    <button data-progress={progressId} aria-pressed={isCompleted}>{completesCourse ? 'Завершить курс' : 'Завершить урок'}</button>
+  ),
 }))
 
 const { default: LessonPage } = await import('@/app/(frontend)/lessons/[slug]/page')
@@ -26,10 +28,17 @@ const lesson = { id: 1, title: 'Введение', slug: 'intro', course: 10, is
 const lessons = [lesson, { ...lesson, id: 2, title: 'Продолжение', slug: 'next' }]
 const page = (docs: unknown[]) => ({ docs, hasNextPage: false })
 
-function setup(progress: Promise<number[]>, feedbackFails = false) {
+function setup(progress: Promise<number[]>, feedbackFails = false, secondary?: Promise<void>) {
   mocks.find.mockImplementation(async ({ collection, where, depth }: { collection: string; where: Record<string, unknown>; depth: number }) => {
     if (feedbackFails && collection === 'lesson-feedback') throw new Error('test')
-    if (collection === 'user-progress' && where.isCompleted) return page((await progress).map(lesson => ({ lesson })))
+    if (collection === 'user-progress') {
+      const completed = await progress
+      return page([
+        ...completed.map(lesson => ({ id: lesson + 40, lesson, isCompleted: true })),
+        ...(completed.includes(1) ? [] : [{ id: 41, lesson: 1, isCompleted: false }]),
+      ])
+    }
+    if (collection === 'bookmarks' || collection === 'sections' || (collection === 'lessons' && !where.slug)) await secondary
     if (collection !== 'lessons') return page([])
     if (!where.slug) return page(lessons)
     if (!depth) return page([lesson])
@@ -87,6 +96,41 @@ describe('потоковая загрузка урока', () => {
       where: { user: { equals: 8 }, lesson: { equals: 1 } },
     }))
     expect(mocks.programme).not.toHaveBeenCalled()
+  })
+
+  it('отдаёт урок до программы курса и закладки, затем возвращает единственную запись снятой отметки', async () => {
+    const secondary = Promise.withResolvers<void>()
+    setup(Promise.resolve([]), false, secondary.promise)
+    const stream = await renderToReadableStream(<main>{await LessonPage(params)}</main>)
+    const reader = stream.getReader()
+    const decoder = new TextDecoder()
+    let html = ''
+    try {
+      while (!html.includes('Материал урока')) {
+        const chunk = await reader.read()
+        if (chunk.done) break
+        html += decoder.decode(chunk.value, { stream: true })
+      }
+      expect(html).toContain('Материал урока')
+      expect(html).not.toContain('Продолжение')
+      expect(html).not.toContain('В сохранённое')
+      expect(html).not.toContain('Завершить урок')
+    } finally {
+      secondary.resolve()
+    }
+    await stream.allReady
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      html += decoder.decode(chunk.value, { stream: true })
+    }
+    expect(html).toContain('Продолжение')
+    expect(html).toContain('В сохранённое')
+    expect(html).toContain('data-progress="41" aria-pressed="false"')
+    const requests = mocks.find.mock.calls.filter(([query]) => query.collection === 'user-progress')
+    expect(requests).toHaveLength(1)
+    expect(requests[0][0]).toMatchObject({
+      overrideAccess: false, depth: 0,
+      where: { user: { equals: 8 }, lesson: { in: [1, 2] }, or: [{ isCompleted: { equals: true } }, { lesson: { equals: 1 } }] },
+    })
   })
 
   it('при сбое чтения отзыва оставляет урок и завершение, не показывает пустую оценку', async () => {

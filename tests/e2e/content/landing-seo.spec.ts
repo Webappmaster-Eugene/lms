@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 
 import { LANDING_URL, LANDING_USE } from '../fixtures/env'
-import { BOOTCAMP_PATH, PRICE, START, START_ISO } from '../../../landing/src/data/bootcamp'
+import { PAGE_UPDATED as REACT_UPDATED } from '../../../landing/src/data/react-next-bootcamp'
+import { BOOTCAMP_PATH, CONSENT_VERSION, PAGE_UPDATED, PRICE, START, START_ISO } from '../../../landing/src/data/bootcamp'
 import { BING_VERIFICATION, ORGANIZATION_ID, YANDEX_VERIFICATION } from '../../../landing/src/config'
 
 /**
@@ -123,6 +124,14 @@ test('JSON-LD описывает инструкцию и FAQ совпадает 
   }
 })
 
+test('с инструкции и обеих программ можно напрямую открыть каталог гайдов без входа', async ({ request }) => {
+  for (const path of ['/', '/bootcamp/nodejs/', '/bootcamp/react-next/']) {
+    const response = await request.get(path)
+    expect(response.status(), path).toBe(200)
+    expect(await response.text(), path).toContain('href="https://learn.mentorcareer.ru/guides"')
+  }
+})
+
 test('robots.txt разрешает индексацию и указывает sitemap', async ({ request }) => {
   const response = await request.get('/robots.txt')
   expect(response.status()).toBe(200)
@@ -131,10 +140,10 @@ test('robots.txt разрешает индексацию и указывает s
   expect(text).not.toMatch(/Disallow: \/\s*$/m)
   expect(text).toContain(`Sitemap: ${SITE}/sitemap.xml`)
   // Метки рассылок и рекламы не должны плодить дубли в Яндексе.
-  expect(text).toMatch(/^Clean-param: utm_source&[^\n]*utm_campaign[^\n]* \/$/m)
+  expect(text).toMatch(/^Clean-param: utm_source&[^\n]*utm_campaign[^\n]*&ysclid&[^\n]* \/$/m)
 })
 
-test('sitemap.xml — валидный XML со страницами лендинга и свежим lastmod', async ({ request, page }) => {
+test('sitemap.xml содержит даты редакций страниц, согласованные с JSON-LD', async ({ request, page }) => {
   const response = await request.get('/sitemap.xml')
   expect(response.status()).toBe(200)
   const xml = await response.text()
@@ -166,7 +175,28 @@ test('sitemap.xml — валидный XML со страницами ленди�
     '/privacy/',
     '/consent/',
   ].map((path) => `${SITE}${path}`))
-  expect(parsed.lastmod[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  const workloadChanges = new Set([
+    '/bootcamp/nodejs/', '/bootcamp/nodejs/program/', '/bootcamp/nodejs/format/',
+    '/bootcamp/react-next/program/', '/bootcamp/react-next/format/',
+  ])
+  expect(parsed.lastmod).toHaveLength(parsed.locs.length)
+  for (const [index, loc] of parsed.locs.entries()) {
+    const path = new URL(loc ?? '').pathname
+    const response = await request.get(path)
+    expect(response.status(), path).toBe(200)
+    const dateModified = await page.evaluate((html) => {
+      const doc = new DOMParser().parseFromString(html, 'text/html')
+      const script = doc.querySelector('script[type="application/ld+json"]')
+      const data = JSON.parse(script?.textContent ?? '{}') as { '@graph'?: { '@type': string; dateModified?: string }[] }
+      return data['@graph']?.find((item) => item['@type'] === 'WebPage')?.dateModified
+    }, await response.text())
+    expect(parsed.lastmod[index], path).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(dateModified, path).toBe(parsed.lastmod[index])
+    if (workloadChanges.has(path)) expect(dateModified).toBe('2026-12-20')
+    else if (path.startsWith('/bootcamp/nodejs/')) expect(dateModified).toBe(PAGE_UPDATED.iso)
+    else if (path.startsWith('/bootcamp/react-next/')) expect(dateModified).toBe(REACT_UPDATED.iso)
+    if (path === '/privacy/' || path === '/consent/') expect(dateModified).toBe(CONSENT_VERSION)
+  }
 })
 
 test('фид курсов Яндекса: XML, цена и дата те же, что на странице буткемпа', async ({ request, page }) => {

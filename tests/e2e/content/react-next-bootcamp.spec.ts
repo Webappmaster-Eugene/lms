@@ -20,6 +20,7 @@ test('React + Next.js: страницы одной программы, чест�
   await page.locator('.bc-header-nav').getByRole('link', { name: 'Программа', exact: true }).click()
   await expect(page).toHaveURL(/\/bootcamp\/react-next\/program\/$/)
   await expect(page.locator('.bc-week')).toHaveCount(12)
+  await expect(page.locator('main')).toContainText('31 ч 30 мин')
   await expect(page.getByRole('heading', { name: 'Неделя 12. Защита и доработка проекта' })).toBeVisible()
   await expect(page.locator('.bc-brand')).toHaveAttribute('href', '/bootcamp/react-next/')
 

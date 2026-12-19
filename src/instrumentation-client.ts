@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs'
+import { watchInitialStudyLink } from '@/lib/study-notes-link'
 import { scrubBreadcrumb, scrubEvent } from '@/lib/error-reporting/scrub-event'
 import {
   BROWSER_DENY_URLS,
@@ -8,6 +9,8 @@ import {
   sentryEnvironment,
   DATA_COLLECTION,
 } from '@/lib/error-reporting/sentry-options'
+
+watchInitialStudyLink()
 
 Sentry.init({
   dsn: BROWSER_PLACEHOLDER_DSN,

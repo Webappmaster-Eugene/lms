@@ -2,6 +2,6 @@ User-agent: *
 Allow: /
 
 # Яндекс склеивает адреса с метками рекламы и рассылок в один, Google для этого читает canonical.
-Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&gclid&fbclid /
+Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&ysclid&gclid&fbclid /
 
 Sitemap: https://info.mentorcareer.ru/sitemap.xml

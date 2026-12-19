@@ -53,6 +53,19 @@ test('публичный HTTP: HTML и метаданные без cookie, sitem
     expect(download.headers()['x-robots-tag']).toContain('noindex')
 
     const listing = await (await guest.get('/guides')).text()
+    for (const page of [html, listing]) {
+      expect(page).toContain('href="https://info.mentorcareer.ru/"')
+      expect(page).toContain('href="https://info.mentorcareer.ru/bootcamp/"')
+    }
+    expect(listing).toContain('name="robots" content="index, follow"')
+    for (const path of ['/guides', `/guides/${item.slug}`]) {
+      const personal = await request.get(path)
+      expect(personal.status()).toBe(200)
+      const content = await personal.text()
+      expect(content).toContain('name="robots" content="noindex, nofollow"')
+      expect(content).toContain('name="googlebot" content="noindex, nofollow"')
+      expect(content).toContain(`rel="canonical" href="${APP_URL}${path}"`)
+    }
     expect(listing).toContain(item.title)
     expect(listing).not.toContain(closed.title)
     expect(listing).not.toContain(draft.title)

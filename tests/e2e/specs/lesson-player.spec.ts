@@ -139,6 +139,16 @@ test.describe('плеер урока из нескольких частей', ()
     await context.close()
   })
 
+  test('первый вход по присланной ссылке раскрывает нужный раздел конспекта', async ({ browser }) => {
+    const context = await browser.newContext({ storageState: storageStateOf('admin') })
+    const page = await context.newPage()
+    await page.goto(`/lessons/${lesson.slug}#konspekt-2`)
+
+    await expect(page.getByRole('heading', { level: 2, name: 'Подробно' })).toBeInViewport()
+    await expect(page).toHaveURL(/#konspekt-2$/)
+    await context.close()
+  })
+
   test('ссылка на раздел конспекта открывает его сразу', async ({ browser }) => {
     const { context, page } = await openLesson(browser)
     await page.goto(`/lessons/${lesson.slug}#konspekt-2`)

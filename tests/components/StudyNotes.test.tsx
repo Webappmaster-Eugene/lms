@@ -18,6 +18,7 @@ vi.mock('@/components/lesson/VideoPlayer', async () => {
 
 const { ContentBlockRenderer } = await import('@/components/lesson/ContentBlockRenderer')
 const { StudyNotesAnchor } = await import('@/components/lesson/StudyNotes')
+const { watchInitialStudyLink } = await import('@/lib/study-notes-link')
 const { getMarkdownHighlighter } = await import('@/lib/markdown-highlighter')
 
 const video = { id: 'v1', blockType: 'video', title: 'Видео урока', videoUrl: '/api/yandex-disk/stream?lesson=1&block=v1', displayMode: 'embed' }
@@ -158,6 +159,29 @@ describe('конспект урока', () => {
       render(<ContentBlockRenderer blocks={[notes(text)]} />)
 
       expect(screen.getByRole('heading', { name: 'Коротко' })).toBeInTheDocument()
+    })
+
+    it('сохраняет переход к разделу во время запуска роутера', () => {
+      window.history.replaceState(null, '', '/lessons/html')
+      watchInitialStudyLink()
+      window.history.replaceState(null, '', '#konspekt-2')
+      fireEvent(window, new HashChangeEvent('hashchange', { newURL: window.location.href }))
+      window.history.replaceState({ visit: 7 }, '', '/lessons/html')
+      render(<ContentBlockRenderer blocks={[notes(text)]} />)
+
+      expect(window.location.hash).toBe('#konspekt-2')
+      expect(window.history.state).toEqual({ visit: 7 })
+      expect(screen.getByRole('heading', { name: 'Подробно' })).toBeInTheDocument()
+    })
+
+    it('не переносит ранний переход в другой урок', () => {
+      window.history.replaceState(null, '', '/lessons/html#konspekt-2')
+      watchInitialStudyLink()
+      window.history.replaceState(null, '', '/lessons/css')
+      render(<ContentBlockRenderer blocks={[notes(text)]} />)
+
+      expect(window.location.hash).toBe('')
+      expect(screen.queryByRole('heading', { name: 'Подробно' })).toBeNull()
     })
 
     it('раскрывается и при смене якоря в адресе, чужой якорь его не трогает', () => {

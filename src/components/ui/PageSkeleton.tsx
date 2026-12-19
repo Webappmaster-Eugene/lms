@@ -3,9 +3,12 @@ type Layout = 'list' | 'dashboard' | 'catalog' | 'grid' | 'lesson' | 'task' | 'c
 export function PageSkeleton({ layout = 'list', label = 'Загружаем страницу…' }: { layout?: Layout; label?: string }) {
   const grid = layout === 'grid' || layout === 'catalog'
   const detail = layout === 'lesson' || layout === 'task'
+  // Пока идёт потоковая загрузка, футер не должен занимать место текста или видео.
+  // Вычитаем высоту шапки и вертикальные отступы main.
+  const reserve = layout === 'dashboard' || layout === 'lesson' ? 'min-h-[calc(100dvh-7rem)] print:min-h-0' : ''
   const width = detail ? '' : layout === 'roadmap' ? 'max-w-[1400px]' : layout === 'course' ? 'max-w-4xl' : 'max-w-5xl'
   return (
-    <div role="status" className={`mx-auto min-w-0 ${width}`}>
+    <div role="status" className={`mx-auto min-w-0 ${width} ${reserve}`}>
       <span className="sr-only">{label}</span>
       <div aria-hidden="true" className={`flex min-w-0 flex-col gap-6 motion-safe:animate-pulse ${detail ? 'lg:flex-row' : ''}`}>
         {detail && (
