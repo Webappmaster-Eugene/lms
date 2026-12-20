@@ -37,7 +37,9 @@ type Options = {
   canSeek?: (video: HTMLVideoElement, seconds: number) => boolean
 }
 
-const nativeCanSeek = (video: HTMLVideoElement) => video.readyState >= HTMLMediaElement.HAVE_METADATA
+// У MP4 с HE-AAC до декодирования первого кадра браузер может дважды
+// уточнять частоту звука. Перемотка между этими событиями срывает декодирование.
+const nativeCanSeek = (video: HTMLVideoElement) => video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
 
 /**
  * Продолжение с места остановки и запомненная скорость.
@@ -235,6 +237,7 @@ export function useVideoMemory(videoRef: RefObject<HTMLVideoElement | null>, key
     video.addEventListener('emptied', onEmptied)
     window.addEventListener(VIDEO_SEEK_EVENT, onSeek)
     video.addEventListener('loadedmetadata', onMetadata)
+    video.addEventListener('loadeddata', tryResume)
     video.addEventListener('progress', tryResume)
     video.addEventListener('canplay', tryResume)
     video.addEventListener('timeupdate', onTime)
@@ -254,6 +257,7 @@ export function useVideoMemory(videoRef: RefObject<HTMLVideoElement | null>, key
       video.removeEventListener('emptied', onEmptied)
       window.removeEventListener(VIDEO_SEEK_EVENT, onSeek)
       video.removeEventListener('loadedmetadata', onMetadata)
+      video.removeEventListener('loadeddata', tryResume)
       video.removeEventListener('progress', tryResume)
       video.removeEventListener('canplay', tryResume)
       video.removeEventListener('timeupdate', onTime)

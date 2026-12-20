@@ -23,10 +23,12 @@ function video(container: HTMLElement) {
   return element
 }
 
-function metadata(element: HTMLVideoElement) {
-  Object.defineProperty(element, 'readyState', { configurable: true, value: 1 })
+function loadVideo(element: HTMLVideoElement) {
+  Object.defineProperty(element, 'readyState', { configurable: true, value: HTMLMediaElement.HAVE_METADATA })
   Object.defineProperty(element, 'duration', { configurable: true, value: 600 })
   fireEvent.loadedMetadata(element)
+  Object.defineProperty(element, 'readyState', { configurable: true, value: HTMLMediaElement.HAVE_CURRENT_DATA })
+  fireEvent.loadedData(element)
 }
 
 beforeEach(() => {
@@ -50,7 +52,7 @@ describe('синхронизация места остановки', () => {
       <VideoPlayer title="Запись" videoUrl="/api/media/file/demo.mp4" memoryId={videoId} displayMode="embed" />
     </LessonLearningProvider>)
     expect(screen.queryByText('Загружаем место остановки…')).not.toBeInTheDocument()
-    metadata(video(container))
+    loadVideo(video(container))
     expect(video(container).currentTime).toBe(42)
     await waitFor(() => expect(writes).toHaveLength(1))
     expect(vi.mocked(fetch).mock.calls.every(([, options]) => options?.method === 'POST')).toBe(true)
@@ -62,7 +64,7 @@ describe('синхронизация места остановки', () => {
     const { container } = render(<LessonLearningProvider lessonId={10} userId={1} initialState={initialState}>
       <VideoPlayer title="Запись" videoUrl="/api/media/file/demo.mp4" memoryId={videoId} displayMode="embed" />
     </LessonLearningProvider>)
-    metadata(video(container))
+    loadVideo(video(container))
     await waitFor(() => expect(video(container).currentTime).toBe(7))
     expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method !== 'POST')).toBe(true)
   })
@@ -94,7 +96,8 @@ describe('синхронизация места остановки', () => {
       <VideoPlayer title="Вторая запись" videoUrl="/api/media/file/second.mp4" memoryId={otherId} displayMode="embed" />
     </LessonLearningProvider>)
     const videos = view.container.querySelectorAll('video')
-    metadata(videos[0]); metadata(videos[1])
+    loadVideo(videos[0])
+    loadVideo(videos[1])
     await waitFor(() => expect(videos[1].currentTime).toBe(90))
     expect(videos[0].currentTime).toBe(12)
     expect(videos[0].playbackRate).toBe(1)
@@ -110,7 +113,7 @@ describe('синхронизация места остановки', () => {
     server.positions[videoId] = { seconds: 300, at: 100, ended: false }
     window.history.replaceState(null, '', '/lessons/demo?t=373&rate=1.5')
     const view = player()
-    metadata(video(view.container))
+    loadVideo(video(view.container))
     await waitFor(() => expect(video(view.container).currentTime).toBe(373))
     expect(video(view.container).playbackRate).toBe(1.5)
     window.history.replaceState(null, '', '/lessons/demo?t=90&rate=2')
@@ -122,7 +125,7 @@ describe('синхронизация места остановки', () => {
   it.each([7, 594])('восстанавливает точную серверную позицию %s секунд, включая края ролика', async (seconds) => {
     server.positions[videoId] = { seconds, at: 100, ended: false }
     const { container } = player()
-    metadata(video(container))
+    loadVideo(video(container))
     await waitFor(() => expect(video(container).currentTime).toBe(seconds))
     expect(await screen.findByText(`Продолжили с ${seconds === 7 ? '0:07' : '9:54'}`)).toBeInTheDocument()
   })
@@ -131,7 +134,7 @@ describe('синхронизация места остановки', () => {
     server.positions[videoId] = { seconds: 300, at: 100, ended: false }
     window.history.replaceState(null, '', '/lessons/demo?t=90')
     const { container } = player()
-    metadata(video(container))
+    loadVideo(video(container))
     await waitFor(() => expect(video(container).currentTime).toBe(90))
   })
 
@@ -140,7 +143,7 @@ describe('синхронизация места остановки', () => {
     localStorage.setItem(learningStorageKey(1, 10, videoId), JSON.stringify({ seconds: 80, at: 200, ended: false }))
     localStorage.setItem(learningStorageKey(2, 10, videoId), JSON.stringify({ seconds: 300, at: 300, ended: false }))
     const { container } = player()
-    metadata(video(container))
+    loadVideo(video(container))
     await waitFor(() => expect(video(container).currentTime).toBe(80))
     expect(writes).toEqual(expect.arrayContaining([expect.objectContaining({ videoId, seconds: 80, at: 200, expectedUserId: 1 })]))
   })
@@ -150,7 +153,7 @@ describe('синхронизация места остановки', () => {
     vi.stubGlobal('fetch', vi.fn((_: string, options?: RequestInit) => options?.method === 'POST' ? Promise.resolve(Response.json(server)) : new Promise<Response>((done) => { resolve = done })))
     const { container } = player()
     const element = video(container)
-    metadata(element)
+    loadVideo(element)
     fireEvent.play(element)
     element.currentTime = 20
     fireEvent.timeUpdate(element)
@@ -162,7 +165,7 @@ describe('синхронизация места остановки', () => {
     const { container } = player()
     await waitFor(() => expect(screen.queryByText('Загружаем место остановки…')).not.toBeInTheDocument())
     const element = video(container)
-    metadata(element)
+    loadVideo(element)
     const now = vi.spyOn(Date, 'now').mockReturnValue(1000)
     fireEvent.play(element)
     element.currentTime = 121
@@ -186,7 +189,7 @@ describe('синхронизация места остановки', () => {
     const { container } = player()
     await screen.findByText(/Место остановки сохранено на этом устройстве/)
     const element = video(container)
-    metadata(element)
+    loadVideo(element)
     fireEvent.play(element)
     element.currentTime = 42
     fireEvent.timeUpdate(element)
@@ -243,7 +246,7 @@ describe('синхронизация места остановки', () => {
   it('ended хранится отдельно, повторный вход начинает сначала, пользователь может явно перезапустить', async () => {
     server.positions[videoId] = { seconds: 600, at: 100, ended: true }
     const { container } = player()
-    metadata(video(container))
+    loadVideo(video(container))
     await waitFor(() => expect(screen.queryByText('Загружаем место остановки…')).not.toBeInTheDocument())
     expect(video(container).currentTime).toBe(0)
     expect(screen.queryByText(/Продолжили с/)).not.toBeInTheDocument()
@@ -262,7 +265,7 @@ it('предлагает отметку на 90% разных отрезков �
     const first = player()
     const clip = video(first.container)
     await waitFor(() => expect(writes.length).toBeGreaterThan(0))
-    metadata(clip)
+    loadVideo(clip)
     fireEvent.play(clip)
     watch(clip, 0, 300)
     fireEvent.pause(clip)
@@ -270,7 +273,7 @@ it('предлагает отметку на 90% разных отрезков �
     const second = player()
     const next = video(second.container)
     await waitFor(() => expect(screen.queryByText('Загружаем место остановки…')).not.toBeInTheDocument())
-    metadata(next)
+    loadVideo(next)
     fireEvent.play(next)
     watch(next, 590, 600)
     watch(next, 200, 529)

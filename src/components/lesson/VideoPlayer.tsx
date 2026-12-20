@@ -399,7 +399,7 @@ function NativeVideo({ memoryId, videoUrl, playbackAttempt = 0, direct = false, 
     video.addEventListener('play', played)
     video.addEventListener('pause', stopped)
     video.addEventListener('ended', stopped)
-    // Позицию возвращает useVideoMemory по loadedmetadata, до первого кадра, поэтому play() можно звать сразу.
+    // Позицию возвращает useVideoMemory, когда браузер получит данные для первого кадра.
     // Отказ автозапуска оставляет видео на паузе на нужной секунде: это и есть запасной вариант.
     if (wantsPlay.current && video.paused && !anotherVideoPlaying(video)) void video.play().catch(() => undefined)
     return () => {
