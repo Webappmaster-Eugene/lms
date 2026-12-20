@@ -46,6 +46,7 @@ export function LearningDashboard() {
   const stats = data ?? (result.previous?.query.startsWith(`${filters}&`) ? result.previous.data : undefined)
   return <section className="student-analytics learning-engagement learning-engagement--dashboard" aria-labelledby="engagement-heading">
     <header className="learning-engagement__header"><div><h2 id="engagement-heading">Как учатся в MentorCareer</h2>{stats && <p>Учеников в выборке <strong>{stats.students}</strong></p>}</div>
+      <Link href="/admin/reports">Отчёты и P&amp;L</Link>
       <Link href={`/admin/student-analytics?${learnerParams}`}>Все ученики</Link></header>
     <EngagementRangePicker value={selection} onChange={value => { setSelection(value); setPage(1) }} />
     <label className="learning-engagement__check"><input type="checkbox" checked={test} onChange={event => { setTest(event.currentTarget.checked); setPage(1) }} /> Показывать тестовых учеников</label>

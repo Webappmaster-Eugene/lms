@@ -92,6 +92,7 @@ export interface Config {
     'guide-reads': GuideRead;
     'platform-feedback': PlatformFeedback;
     'lesson-feedback': LessonFeedback;
+    'finance-entries': FinanceEntry;
     comments: Comment;
     'reply-templates': ReplyTemplate;
     notifications: Notification;
@@ -172,6 +173,7 @@ export interface Config {
     'guide-reads': GuideReadsSelect<false> | GuideReadsSelect<true>;
     'platform-feedback': PlatformFeedbackSelect<false> | PlatformFeedbackSelect<true>;
     'lesson-feedback': LessonFeedbackSelect<false> | LessonFeedbackSelect<true>;
+    'finance-entries': FinanceEntriesSelect<false> | FinanceEntriesSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
     'reply-templates': ReplyTemplatesSelect<false> | ReplyTemplatesSelect<true>;
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
@@ -1436,6 +1438,31 @@ export interface LessonFeedback {
   lesson: number | Lesson;
   helpful: 'yes' | 'no';
   comment?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Вносите только операции вне LMS. Оплаты за буткемпы и менторство, возвраты за буткемпы и известные комиссии Робокассы уже попадают в отчёт.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "finance-entries".
+ */
+export interface FinanceEntry {
+  id: number;
+  /**
+   * Например, «Аренда сервера за март». Не указывайте платёжные реквизиты.
+   */
+  title: string;
+  category: 'income' | 'refund' | 'mentor' | 'ads' | 'software' | 'fees' | 'tax' | 'other';
+  /**
+   * Положительное число, до двух знаков после запятой. Знак определяет статья.
+   */
+  amountRubles: number;
+  /**
+   * Год-месяц-день, например 2026-02-28.
+   */
+  day: string;
+  voided?: boolean | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -3531,6 +3558,19 @@ export interface LessonFeedbackSelect<T extends boolean = true> {
   lesson?: T;
   helpful?: T;
   comment?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "finance-entries_select".
+ */
+export interface FinanceEntriesSelect<T extends boolean = true> {
+  title?: T;
+  category?: T;
+  amountRubles?: T;
+  day?: T;
+  voided?: T;
   updatedAt?: T;
   createdAt?: T;
 }

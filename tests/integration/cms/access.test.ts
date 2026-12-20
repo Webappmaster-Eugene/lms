@@ -50,6 +50,7 @@ const MATRIX: Record<string, Matrix> = {
   'bootcamp-leads': { create: 'admin', read: 'admin', update: 'admin', delete: 'admin' },
   // Зачисление создаёт и ведёт только сервер (кнопка в заявке и исполнитель в VM GitLab); удалить может админ.
   'bootcamp-enrollments': { create: 'nobody', read: 'admin', update: 'nobody', delete: 'admin' },
+  'finance-entries': { create: 'admin', read: 'admin', update: 'admin', delete: 'nobody' },
   // Оплаты и журнал заявок пишет только сервер; удалить нельзя никому: это учёт денег и история решений.
   'bootcamp-payments': { create: 'nobody', read: 'admin', update: 'nobody', delete: 'nobody' },
   'bootcamp-refunds': { create: 'nobody', read: 'admin', update: 'nobody', delete: 'nobody' },
@@ -130,6 +131,7 @@ const PATCH: Record<string, Record<string, unknown>> = {
   'tutoring-checks': { passed: 2 },
   'bootcamp-leads': { note: 'Обновлено' },
   'bootcamp-enrollments': { error: 'Обновлено' },
+  'finance-entries': { voided: true },
   'bootcamp-payments': { comment: 'Обновлено' },
   'bootcamp-refunds': { reason: 'Обновлено' },
   'bootcamp-streams': { title: 'Обновлено' },

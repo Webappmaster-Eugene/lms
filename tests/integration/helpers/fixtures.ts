@@ -125,6 +125,7 @@ export const VALID: Record<string, (ctx: FixtureContext) => Data> = {
     offerVersion: '2026-11-01', receiptItemName: 'Фикстура', gitlabCourseProject: 'bootcamp/course', gitlabStreamGroup: 'fixture-stream',
     gradingProject: 'bootcamp-staff/grading', entryTaskSet: 'rental-js',
   }),
+  'finance-entries': () => ({ day: '2025-01-15', title: 'Сервер', amountRubles: 200.50, category: 'software' }),
   // Адрес уникален в программе: фабрика каждый раз даёт новый.
   'bootcamp-leads': () => ({ email: `${uid('lead')}@mail.test`.toLowerCase(), program: 'nodejs', consentVersion: '2026-10-26', consentAt: new Date().toISOString(), entryTaskToken: uid('entry-token') }),
   // Заявку (уникальная связь) создаёт makeValid.

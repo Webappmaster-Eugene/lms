@@ -19,6 +19,8 @@ const nextConfig = {
   // через webpack он не проходит: в sdk-trace-base 2.9+ реализация заменена на
   // shim-реэкспорт, и после сборки BasicTracerProvider оказывается undefined
   serverExternalPackages: [
+    'pdfmake',
+    'exceljs',
     '@opentelemetry/api',
     '@opentelemetry/api-logs',
     '@opentelemetry/auto-instrumentations-node',

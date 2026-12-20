@@ -337,3 +337,45 @@ export async function engagementLesson(payload: Payload, user: number, lessonId:
     minutes: state.minutes, completedAt: state.completedAt, lastViewedAt: state.lastViewedAt, firstViewedAt: state.firstViewedAt,
   }
 }
+
+export type ReportDay = {
+  id: number
+  name: string
+  joined: string
+  day: string | null
+  logins: number
+  minutes: number
+  lessons: number
+  tasks: number
+}
+
+/** Один день на ученика, даже если он занимался на нескольких курсах. Та же база посещений, что на главной CMS. */
+export function reportActivity(payload: Payload, range: Range) {
+  return rows<ReportDay>(payload, sql`
+    with cohort as (
+      select u.id, trim(concat_ws(' ',u.first_name,u.last_name)) as name,
+        (u.created_at at time zone 'Europe/Moscow')::date as joined
+      from users u left join learning_access_policies p on p.user_id = u.id
+      where coalesce(p.role::text,u.role::text) = 'student' and not coalesce(u.is_test_student,false)
+        and u.created_at < ((${range.to}::date + 1)::timestamp at time zone 'Europe/Moscow')
+    ), event_log as (
+      select user_id, kind, at, lesson_id, target_id from (${events}) e where ${within(range)}
+    ), activity as (${activity}),
+    results as (
+      select user_id, (at at time zone 'Europe/Moscow')::date as day,
+        count(*) filter (where kind='login')::int as logins,
+        count(distinct lesson_id) filter (where kind='lesson_completed')::int as lessons,
+        count(distinct target_id) filter (where kind='trainer_completed')::int as tasks
+      from event_log group by 1,2
+    ), minutes as (
+      select user_id, day::date as day, sum(minutes)::int as minutes from student_activity_days
+      where day between ${range.from} and ${range.to} group by 1,2
+    )
+    select c.id, c.name, c.joined::text, a.day::text, coalesce(r.logins,0) as logins,
+      coalesce(m.minutes,0) as minutes, coalesce(r.lessons,0) as lessons, coalesce(r.tasks,0) as tasks
+    from cohort c left join activity a on a.user_id=c.id and a.day between ${range.from}::date and ${range.to}::date
+    left join results r on r.user_id=c.id and r.day=a.day
+    left join minutes m on m.user_id=c.id and m.day=a.day
+    order by c.id,a.day
+  `)
+}

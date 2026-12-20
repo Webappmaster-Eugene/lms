@@ -73,6 +73,7 @@ import * as migration_20261210_084112_learning_history_entries from './20261210_
 import * as migration_20261218_054105_platform_feedback from './20261218_054105_platform_feedback';
 import * as migration_20261218_180728_optional_course from './20261218_180728_optional_course';
 import * as migration_20261219_113057_lesson_feedback from './20261219_113057_lesson_feedback';
+import * as migration_20261220_101052_finance_entries from './20261220_101052_finance_entries';
 
 export const migrations = [
   {
@@ -448,6 +449,11 @@ export const migrations = [
   {
     up: migration_20261219_113057_lesson_feedback.up,
     down: migration_20261219_113057_lesson_feedback.down,
-    name: '20261219_113057_lesson_feedback'
+    name: '20261219_113057_lesson_feedback',
+  },
+  {
+    up: migration_20261220_101052_finance_entries.up,
+    down: migration_20261220_101052_finance_entries.down,
+    name: '20261220_101052_finance_entries'
   },
 ];

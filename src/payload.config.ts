@@ -59,6 +59,7 @@ import { ReplyTemplates } from '@/payload/collections/ReplyTemplates'
 import { Guides } from '@/payload/collections/Guides'
 import { GuideCategories } from '@/payload/collections/GuideCategories'
 import { PlatformFeedback } from '@/payload/collections/PlatformFeedback'
+import { FinanceEntries } from '@/payload/collections/FinanceEntries'
 import { LessonFeedback } from '@/payload/collections/LessonFeedback'
 import { GuideReads } from '@/payload/collections/GuideReads'
 import { YandexDiskImports } from '@/payload/collections/YandexDiskImports'
@@ -109,6 +110,10 @@ export default buildConfig({
       providers: ['/components/analytics/AdminActivityProvider#AdminActivityProvider'],
       beforeNavLinks: ['/components/roadmap-editor/NavLink#RoadmapEditorNavLink'],
       views: {
+        reports: {
+          Component: '/components/reports/ReportsView#ReportsView',
+          path: '/reports',
+        },
         studentAnalytics: {
           Component: '/components/student-analytics/StudentAnalyticsView#StudentAnalyticsView',
           path: '/student-analytics',
@@ -167,6 +172,7 @@ export default buildConfig({
     GuideReads,
     PlatformFeedback,
     LessonFeedback,
+    FinanceEntries,
     Comments,
     ReplyTemplates,
     Notifications,
