@@ -175,6 +175,9 @@ it('сверяет старую отметку по фактической да�
     { ...paid, legacyPaymentRubles: 0.001 }, { ...paid, legacyPaymentRubles: 0 }]) {
     await expect(payload.update({ ...access, data })).rejects.toThrow()
   }
+  for (const invalid of [-1, 0, 0.001, 1000000000]) {
+    await expect(payload.update({ ...access, data: { legacyPaymentRubles: invalid } })).rejects.toThrow()
+  }
   await payload.update({ ...access, id: test.id, data: paid })
   await payload.update({ ...access, data: paid })
   const verified = await report(params)

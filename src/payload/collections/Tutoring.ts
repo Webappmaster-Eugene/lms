@@ -211,12 +211,13 @@ export const TutoringParticipants: CollectionConfig = {
       if (state && state !== 'pending' && !field('paidAt')) {
         bad('legacyPaymentState', 'Для сверки нужна историческая отметка')
       }
+      const amount = field('legacyPaymentRubles')
+      if ((state === 'paid' || amount != null) &&
+        (typeof amount !== 'number' || amount <= 0 || amount > 999999999.99 || toKopecks(amount) === null)) {
+        bad('legacyPaymentRubles', 'Укажите положительную сумму в рублях с точностью до копейки')
+      }
       if (state === 'paid') {
         if (!validDay(field('legacyPaymentDay'))) bad('legacyPaymentDay', 'Укажите фактическую дату оплаты в формате ГГГГ-ММ-ДД не позднее сегодняшней')
-        const amount = field('legacyPaymentRubles')
-        if (typeof amount !== 'number' || amount <= 0 || amount > 999999999.99 || toKopecks(amount) === null) {
-          bad('legacyPaymentRubles', 'Укажите положительную сумму в рублях с точностью до копейки')
-        }
       } else {
         data.legacyPaymentDay = null
         data.legacyPaymentRubles = null
