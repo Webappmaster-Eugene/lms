@@ -1,6 +1,6 @@
 import 'server-only'
 import ExcelJS from 'exceljs'
-import { cellFormat, periodLabel, sections, type Report, type Section } from '@/lib/reports/model'
+import { cellFormat, generatedLabel, periodLabel, sections, type Report, type Section } from '@/lib/reports/model'
 
 const money = '#,##0.00" ₽";[Red](#,##0.00" ₽");0.00" ₽"'
 
@@ -26,7 +26,7 @@ export async function makeWorkbook(report: Report, selected: Section[]) {
     }
     const header = line(data.title, 28)
     header.font = { name: 'Calibri', size: 16, bold: true, color: { argb: 'FF174D3D' } }
-    line(`MentorCareer     ${periodLabel(report.range)}     Москва${report.anonymous ? '     Без имён' : ''}`, 23)
+    line(`MentorCareer     ${periodLabel(report.range)}     ${generatedLabel(report)}${report.anonymous ? '     Без имён' : ''}`, 34)
     const titles = sheet.addRow(data.columns.map(c => c.label))
     titles.height = 29
     titles.eachCell((cell, index) => {

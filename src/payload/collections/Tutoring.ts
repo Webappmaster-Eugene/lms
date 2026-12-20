@@ -1,6 +1,7 @@
 import { ValidationError, type CollectionConfig } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 
+import { toKopecks, validDay } from '@/lib/reports/entries'
 import { introductionScheduleError } from '@/lib/tutoring-schedule'
 import { PPTX_MIME, TUTORING_DECK_DIRECTORY } from '@/lib/tutoring-file-types'
 
@@ -204,6 +205,23 @@ export const TutoringParticipants: CollectionConfig = {
       await enqueueMissingTutoringProjects(req, { participant: doc.id })
     }
   }], beforeValidate: [async ({ data, originalDoc, operation, req }) => {
+    if (data && ['legacyPaymentState', 'legacyPaymentDay', 'legacyPaymentRubles', 'paidAt'].some(key => key in data)) {
+      const field = (name: string) => data[name] === undefined ? originalDoc?.[name] : data[name]
+      const state = field('legacyPaymentState')
+      if (state && state !== 'pending' && !field('paidAt')) {
+        bad('legacyPaymentState', 'Для сверки нужна историческая отметка')
+      }
+      if (state === 'paid') {
+        if (!validDay(field('legacyPaymentDay'))) bad('legacyPaymentDay', 'Укажите фактическую дату оплаты в формате ГГГГ-ММ-ДД не позднее сегодняшней')
+        const amount = field('legacyPaymentRubles')
+        if (typeof amount !== 'number' || amount <= 0 || amount > 999999999.99 || toKopecks(amount) === null) {
+          bad('legacyPaymentRubles', 'Укажите положительную сумму в рублях с точностью до копейки')
+        }
+      } else {
+        data.legacyPaymentDay = null
+        data.legacyPaymentRubles = null
+      }
+    }
     const stream = relId(data?.stream ?? originalDoc?.stream)
     const student = relId(data?.student ?? originalDoc?.student)
     if (operation === 'update' && originalDoc && (stream !== relId(originalDoc.stream) || student !== relId(originalDoc.student))) {
@@ -226,7 +244,20 @@ export const TutoringParticipants: CollectionConfig = {
       admin: { readOnly: true }, access: { create: () => false, update: () => false } },
     { name: 'graduatedThrough', type: 'number', min: 0, max: 32, label: 'Материалы выпускника до встречи',
       admin: { readOnly: true }, access: { create: () => false, update: () => false } },
-    { name: 'paidAt', type: 'date', label: 'Историческая отметка оплаты' },
+    { name: 'paidAt', type: 'date', label: 'Историческая отметка при зачислении', admin: { readOnly: true } },
+    { name: 'legacyPaymentState', type: 'select', label: 'Сверка старой оплаты',
+      options: [
+        { value: 'pending', label: 'Нужна сверка' },
+        { value: 'paid', label: 'Подтверждена отдельная оплата' },
+        { value: 'excluded', label: 'Оплаты не было или она уже учтена' },
+      ],
+      admin: { condition: data => Boolean(data?.paidAt),
+        description: 'Сначала проверьте журнал и оплаченные занятия. Не дублируйте поступления. Выбор без подтверждённой оплаты очистит дату и сумму сверки.' } },
+    { name: 'legacyPaymentDay', type: 'text', label: 'Дата перевода по Москве',
+      admin: { condition: data => Boolean(data?.paidAt) && data?.legacyPaymentState === 'paid',
+        description: 'ГГГГ-ММ-ДД по выписке. Дата зачисления на курс может отличаться.' } },
+    { name: 'legacyPaymentRubles', type: 'number', label: 'Получено рублей', min: 0.01, max: 999999999.99,
+      admin: { condition: data => Boolean(data?.paidAt) && data?.legacyPaymentState === 'paid', step: 0.01 } },
     { name: 'active', type: 'checkbox', defaultValue: true, required: true, label: 'Доступ открыт' },
     { name: 'currentMeeting', type: 'number', defaultValue: 1, required: true, min: 1, max: 32, label: 'Текущая встреча ученика' },
   ],

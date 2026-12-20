@@ -2525,6 +2525,15 @@ export interface TutoringParticipant {
   introSubmissionUrl?: string | null;
   graduatedThrough?: number | null;
   paidAt?: string | null;
+  /**
+   * Сначала проверьте журнал и оплаченные занятия. Не дублируйте поступления. Выбор без подтверждённой оплаты очистит дату и сумму сверки.
+   */
+  legacyPaymentState?: ('pending' | 'paid' | 'excluded') | null;
+  /**
+   * ГГГГ-ММ-ДД по выписке. Дата зачисления на курс может отличаться.
+   */
+  legacyPaymentDay?: string | null;
+  legacyPaymentRubles?: number | null;
   active: boolean;
   currentMeeting: number;
   updatedAt: string;
@@ -4410,6 +4419,9 @@ export interface TutoringParticipantsSelect<T extends boolean = true> {
   introSubmissionUrl?: T;
   graduatedThrough?: T;
   paidAt?: T;
+  legacyPaymentState?: T;
+  legacyPaymentDay?: T;
+  legacyPaymentRubles?: T;
   active?: T;
   currentMeeting?: T;
   updatedAt?: T;

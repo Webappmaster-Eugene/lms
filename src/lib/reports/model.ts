@@ -17,10 +17,16 @@ export type Report = {
   previous: Range
   generatedAt: string
   anonymous: boolean
+  pendingPayments: { participant: number; marked: string; label: string }[]
   sheets: Record<Section, Sheet>
 }
 export const asDate = (day: string) => day.split('-').reverse().join('.')
 export const periodLabel = (range: Range) => `${asDate(range.from)} - ${asDate(range.to)}`
+const timestamp = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+})
+export const generatedLabel = (report: Report) => 'Сформирован ' + timestamp.format(new Date(report.generatedAt)) + ' МСК'
 const dayMs = 86_400_000
 export function shift(day: string, days: number) {
   return new Date(Date.parse(day + 'T00:00:00Z') + days * dayMs).toISOString().slice(0, 10)

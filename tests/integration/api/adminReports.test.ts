@@ -1,6 +1,8 @@
 import type { Payload } from 'payload'
 import { beforeAll, expect, it } from 'vitest'
-import { GET } from '@/app/api/manage/reports/route'
+import ExcelJS from 'exceljs'
+import { readSnapshot } from '@/server/reports/snapshot'
+import { GET, POST } from '@/app/api/manage/reports/route'
 import { moscowDay } from '@/lib/learning-analytics'
 import type { Report } from '@/lib/reports/model'
 import { createAdmin, createStudent, getTestPayload, login, uid, type TestUser } from '../helpers/payload'
@@ -112,4 +114,86 @@ it('скачивает настоящий Excel и PDF через закрыты
     expect(response.headers.get('Cache-Control')).toContain('no-store')
     expect(Buffer.from(await response.arrayBuffer()).subarray(0, header.length).toString()).toBe(header)
   }
+})
+
+it('фиксирует суммы для обеих выгрузок, проверяет владельца, маску, даты и целостность снимка', async () => {
+  const params = 'from=2021-08-03&to=2021-08-03&mask=1'
+  const entry = await payload.create({ collection: 'finance-entries', data: {
+    title: uid('server'), amountRubles: 25.31, day: '2021-08-03', category: 'software',
+  } })
+  const response = await get(params)
+  const snapshot: Report = await response.json()
+  const signature = response.headers.get('X-Report-Signature') ?? ''
+  expect(signature).toHaveLength(64)
+  expect(readSnapshot(admin.id, signature, snapshot, Date.parse(snapshot.generatedAt) + 3600000)).toBeNull()
+  const download = (format: string, auth = token, selection = params, body = snapshot) => POST(new Request(
+    `http://lms.test/api/manage/reports?${selection}&format=${format}&section=operations`,
+    { method: 'POST', headers: { Authorization: 'JWT ' + auth, 'Content-Type': 'application/json', 'X-Report-Signature': signature },
+      body: JSON.stringify(body) },
+  ))
+  await payload.update({ collection: 'finance-entries', id: entry.id, data: { amountRubles: 11.02 } })
+  const excel = await download('xlsx')
+  expect(excel.status).toBe(200)
+  const book = new ExcelJS.Workbook()
+  await book.xlsx.load(await excel.arrayBuffer())
+  expect(book.worksheets[0].getCell('D4').value).toBe(-25.31)
+  expect(book.worksheets[0].getCell('A2').value).toContain('Сформирован')
+  await payload.update({ collection: 'finance-entries', id: entry.id, data: { voided: true } })
+  const pdf = await download('pdf')
+  expect(pdf.status).toBe(200)
+  expect(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-')
+  for (const file of [excel, pdf]) expect(file.headers.get('X-Report-Generated-At')).toBe(snapshot.generatedAt)
+  expect((await report(params)).sheets.operations.rows).toHaveLength(0)
+  expect((await download('xlsx', '', params)).status).toBe(401)
+  expect((await download('pdf', await login(payload, await createStudent(payload)))).status).toBe(403)
+  expect((await download('pdf', await login(payload, await createAdmin(payload)))).status).toBe(409)
+  expect((await download('pdf', token, params.replace('mask=1', 'mask=0'))).status).toBe(409)
+  expect((await download('pdf', token, params.replace('from=2021-08-03', 'from=2021-08-01'))).status).toBe(409)
+  const altered = structuredClone(snapshot)
+  altered.sheets.operations.rows[0].cells[3] = 100
+  expect((await download('pdf', token, params, altered)).status).toBe(409)
+})
+
+it('сверяет старую отметку по фактической дате, исключает тестовых и не удваивает оплату занятия', async () => {
+  const params = 'from=2020-03-01&to=2020-03-31'
+  const stream = await payload.create({ collection: 'tutoring-streams', data: {
+    title: uid('archive'), program: 'nodejs', startsAt: '2020-03-03T17:00:00Z', status: 'active', currentMeeting: 1,
+  } })
+  const member = (id: number) => payload.create({ collection: 'tutoring-participants', data: {
+    student: id, stream: stream.id, active: true, currentMeeting: 1, paidAt: '2020-02-28T15:00:00Z',
+  } })
+  const real = await member(student.id)
+  const test = await member(tester.id)
+  const access = { collection: 'tutoring-participants' as const, id: real.id, user: admin, overrideAccess: false }
+  const paid = { legacyPaymentState: 'paid' as const, legacyPaymentDay: '2020-03-01', legacyPaymentRubles: 123.45 }
+  const unresolved = await report(params)
+  expect(unresolved.pendingPayments).toContainEqual({ participant: real.id, marked: '2020-02-28', label: 'Ученик №' + student.id })
+  expect(unresolved.pendingPayments.some(item => item.participant === test.id)).toBe(false)
+  expect((await report(params + '&mask=1')).pendingPayments).toEqual([])
+  expect(unresolved.sheets.operations.rows).toHaveLength(0)
+  for (const data of [{ legacyPaymentState: 'paid' as const }, { ...paid, legacyPaymentDay: '2020-02-30' },
+    { ...paid, legacyPaymentRubles: 0.001 }, { ...paid, legacyPaymentRubles: 0 }]) {
+    await expect(payload.update({ ...access, data })).rejects.toThrow()
+  }
+  await payload.update({ ...access, id: test.id, data: paid })
+  await payload.update({ ...access, data: paid })
+  const verified = await report(params)
+  expect(verified.pendingPayments.some(item => item.participant === real.id)).toBe(false)
+  expect(verified.sheets.pnl.rows.find(row => row.cells[0] === 'Менторство')?.cells.slice(1,3)).toEqual([12345,0])
+  expect(verified.sheets.operations.rows).toHaveLength(1)
+  expect(verified.sheets.operations.rows[0].cells[0]).toBe('2020-03-01')
+  expect(verified.sheets.operations.rows[0].href).toBe('/admin/collections/tutoring-participants/' + real.id)
+  await payload.create({ collection: 'tutoring-charges', data: {
+    participant: real.id, meeting: 2, hourlyKopecks: 12345, minutes: 60, amountKopecks: 12345,
+    status: 'paid', paidAt: '2020-02-29T21:05:00Z', updatedBy: admin.id,
+  } })
+  const duplicate = await report(params)
+  expect(duplicate.sheets.operations.rows).toHaveLength(1)
+  expect(duplicate.sheets.operations.rows[0].href).toContain('tutoring-charges')
+  expect(duplicate.pendingPayments.some(item => item.participant === real.id)).toBe(true)
+  const excluded = await payload.update({ ...access, data: { legacyPaymentState: 'excluded' } })
+  expect(excluded.legacyPaymentDay).toBeNull()
+  expect(excluded.legacyPaymentRubles).toBeNull()
+  expect(excluded.paidAt).toBe(real.paidAt)
+  expect((await report(params)).pendingPayments.some(item => item.participant === real.id)).toBe(false)
 })

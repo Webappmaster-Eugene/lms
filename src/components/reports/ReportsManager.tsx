@@ -1,18 +1,18 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { apiFetch } from '@/lib/http-client'
 import { moscowDay } from '@/lib/learning-analytics'
-import { asDate, cellFormat, display, isSection, periodLabel, periods, preset, rangeError, sectionKeys, sections, type Range, type Report, type Section, type Sheet } from '@/lib/reports/model'
+import { asDate, cellFormat, display, generatedLabel, isSection, periodLabel, periods, preset, rangeError, sectionKeys, sections, type Range, type Report, type Section, type Sheet } from '@/lib/reports/model'
 import './reports.scss'
 
 const endpoint = '/api/manage/reports'
 const pageSize = 31
 
-async function request(params: URLSearchParams, signal?: AbortSignal) {
-  const response = await apiFetch(`${endpoint}?${params}`, { cache: 'no-store', signal })
+async function request(params: URLSearchParams, init: RequestInit) {
+  const response = await apiFetch(`${endpoint}?${params}`, { ...init, cache: 'no-store' })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     throw new Error(body?.error || 'Отчёт недоступен. Проверьте соединение и права доступа.')
@@ -20,7 +20,11 @@ async function request(params: URLSearchParams, signal?: AbortSignal) {
   return response
 }
 
-function Downloads({ query, section }: { query: string; section: Section }) {
+type Snapshot = { report: Report; signature: string }
+
+function Downloads({ query, section, snapshot }: { query: string; section: Section; snapshot: Snapshot }) {
+  const exportRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => exportRequest.current?.abort(), [])
   const [whole, setWhole] = useState(true)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -32,8 +36,19 @@ function Downloads({ query, section }: { query: string; section: Section }) {
     params.set('format', format)
     params.set('section', part)
     try {
-      const response = await request(params)
+      const controller = new AbortController()
+      exportRequest.current = controller
+      const response = await request(params, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'X-Report-Signature': snapshot.signature },
+        body: JSON.stringify(snapshot.report),
+      })
       const blob = await response.blob()
+      if (controller.signal.aborted) return
+      if (response.headers.get('X-Report-Generated-At') !== snapshot.report.generatedAt) {
+        throw new Error('Время выгрузки не совпадает с отчётом. Обновите страницу.')
+      }
       const href = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = href
@@ -117,20 +132,23 @@ export function ReportsManager() {
   })
   const [mask, setMask] = useState(search.get('mask') === '1')
   const [refresh, setRefresh] = useState(0)
-  const [result, setResult] = useState<{ key: string; report?: Report; error?: string }>()
+  const [result, setResult] = useState<{ key: string; snapshot?: Snapshot; error?: string }>()
   const query = new URLSearchParams({ ...period, mask: mask ? '1' : '0' }).toString()
   const key = query + ':' + refresh
   const active = result?.key === key ? result : null
-  const report = active?.report
+  const snapshot = active?.snapshot
+  const report = snapshot?.report
   const problem = rangeError(draft, today)
   const changed = period.from !== draft.from || period.to !== draft.to
 
   useEffect(() => {
     const controller = new AbortController()
-    request(new URLSearchParams(query), controller.signal)
-      .then(response => response.json())
-      .then((report: Report) => {
-        if (!controller.signal.aborted) setResult({ key, report })
+    request(new URLSearchParams(query), { signal: controller.signal })
+      .then(async response => {
+        const signature = response.headers.get('X-Report-Signature')
+        if (!signature) throw new Error('Не удалось зафиксировать отчёт. Обновите страницу.')
+        const report: Report = await response.json()
+        if (!controller.signal.aborted) setResult({ key, snapshot: { signature, report } })
       })
       .catch(reason => {
         if (!controller.signal.aborted) setResult({ key, error: reason instanceof TypeError ? 'Не удалось загрузить данные. Проверьте соединение.' : reason.message })
@@ -168,7 +186,7 @@ export function ReportsManager() {
     <form className="reports__range" onSubmit={event => { event.preventDefault(); if (!problem) apply(draft) }}>
       <label>С<input type="date" required min="2000-01-01" max={today} value={draft.from} onChange={e => setDraft({ ...draft, from: e.target.value })} /></label>
       <label>По включительно<input type="date" required min="2000-01-01" max={today} value={draft.to} onChange={e => setDraft({ ...draft, to: e.target.value })} /></label>
-      <button type="submit" disabled={!!problem}>Показать</button>
+      <button type="submit" disabled={!!problem}>{changed ? 'Показать' : 'Обновить отчёт'}</button>
       <label className="reports__mask"><input type="checkbox" checked={mask} onChange={e => setMask(e.target.checked)} />Скрыть имена и описания</label>
     </form>
     {problem && <p role="alert">{problem}</p>}
@@ -177,18 +195,25 @@ export function ReportsManager() {
     )}</nav>
     {!active && <p role="status">Собираем отчёт…</p>}
     {active?.error && <div role="alert"><p>{active.error}</p><button onClick={() => apply(period)}>Повторить</button></div>}
-    {report && <>
+    {report && snapshot && <>
       <div className="reports__toolbar">
-        <div><h2>{report.sheets[section].title}</h2><p>{periodLabel(report.range)} · Москва</p></div>
-        {changed ? <p role="status">Нажмите «Показать», чтобы применить даты и скачать файл.</p> : <Downloads query={query} section={section} />}
+        <div><h2>{report.sheets[section].title}</h2><p>{periodLabel(report.range)} · Москва</p><p>{generatedLabel(report)}</p></div>
+        {changed ? <p role="status">Нажмите «Показать», чтобы применить даты и скачать файл.</p> : <Downloads key={key} query={query} section={section} snapshot={snapshot} />}
       </div>
       {(section === 'overview' || section === 'daily') && <Visits sheet={report.sheets.daily} />}
       {(section === 'overview' || section === 'pnl') && <p className="reports__comparison">В колонке «Ранее» указан период {periodLabel(report.previous)}.</p>}
       {report.sheets[section].warnings?.map(message => <p key={message} className="reports__warning">{message}</p>)}
+      {report.sheets[section].warnings && report.pendingPayments.length > 0 && <details className="reports__review">
+        <summary>Сверить старые отметки менторства ({report.pendingPayments.length})</summary>
+        <p>Проверьте поступление по выписке. Если эта оплата уже учтена в журнале или в занятиях, исключите отметку. После сохранения обновите отчёт.</p>
+        <ul>{report.pendingPayments.map(({ participant, marked, label }) => <li key={participant}>
+          <Link prefetch={false} href={`/admin/collections/tutoring-participants/${participant}`}>{label}, отметка от {asDate(marked)}</Link>
+        </li>)}</ul>
+      </details>}
       <DataTable key={key + section} sheet={report.sheets[section]} section={section} />
       <details className="reports__notes"><summary>Как считаются показатели и что попадёт в файл</summary>
         {report.sheets[section].notes.map(text => <p key={text}>{text}</p>)}
-        <p>В файл попадут все строки выбранных разделов. Данные пересчитываются при скачивании.</p>
+        <p>В файл попадут все строки выбранных разделов. Excel и PDF сохраняют данные на указанное время. Снимок доступен один час. Для новых данных нажмите «Обновить отчёт».</p>
       </details>
     </>}
   </section>

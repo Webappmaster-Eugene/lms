@@ -2,7 +2,7 @@ import 'server-only'
 import pdfMake from 'pdfmake'
 import roboto from 'pdfmake/fonts/Roboto.js'
 import type { Content, TDocumentDefinitions, TableCell } from 'pdfmake/interfaces'
-import { cellFormat, display, periodLabel, type Report, type Section } from '@/lib/reports/model'
+import { cellFormat, generatedLabel, display, periodLabel, type Report, type Section } from '@/lib/reports/model'
 
 pdfMake.addFonts(roboto)
 pdfMake.setUrlAccessPolicy(() => false)
@@ -21,13 +21,13 @@ function reportPage(report: Report, key: Section, index: number): Content {
       fillColor: row.emphasis ? '#ddf3ea' : r % 2 ? '#f2f6f5' : 'white',
     }
   }))
-  const padding = key === 'pnl' || key === 'overview' ? 3 : 5
+  const padding = key === 'pnl' || key === 'overview' ? 2.5 : 5
   const width = sheet.columns.reduce((sum, c) => sum + c.width, 0)
   return {
     pageBreak: index === 0 ? undefined : 'before',
     stack: [
       { text: sheet.title, fontSize: 20, bold: true, color: '#174d3d' },
-      { text: `${periodLabel(report.range)}    Москва${report.anonymous ? '    Без имён' : ''}`, color: '#476159', margin: [0, 3, 0, 12] },
+      { text: `${periodLabel(report.range)}    ${generatedLabel(report)}${report.anonymous ? '    Без имён' : ''}`, color: '#476159', margin: [0, 3, 0, 12] },
       ...(rows.length ? [{
         table: { headerRows: 1, dontBreakRows: true,
           widths: sheet.columns.map(c => `${100 * c.width / width}%`),
@@ -37,7 +37,7 @@ function reportPage(report: Report, key: Section, index: number): Content {
           paddingTop: () => padding, paddingBottom: () => padding, paddingLeft: () => 6, paddingRight: () => 6,
         },
       }] : [{ text: 'За этот период данных нет.' }]),
-      ...[...(sheet.warnings ?? []), ...sheet.notes].map((text): Content => ({ text, color: '#425e55', fontSize: 9, margin: [0, 7, 0, 0] })),
+      ...[...(sheet.warnings ?? []), ...sheet.notes].map((text): Content => ({ text, color: '#425e55', fontSize: 9, margin: [0, 5, 0, 0] })),
     ],
   }
 }

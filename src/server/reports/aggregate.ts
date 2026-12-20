@@ -3,7 +3,7 @@ import { periodLabel, previousPeriod, rangeError, shift, type Column, type Forma
 import type { ReportDay } from '@/server/learning-engagement'
 
 export type Operation = {
-  kind: EntryCategory | 'bootcamp' | 'tutoring' | 'return'
+  kind: EntryCategory | 'bootcamp' | 'tutoring' | 'legacy' | 'return'
   id: number
   day: string
   amount: string
@@ -19,8 +19,8 @@ const plus = (a: number, b: number) => {
   return value
 }
 const costs = ['mentor', 'ads', 'software', 'fees', 'tax', 'other'] as const
-const labels = { ...entryLabels, bootcamp: 'Буткемпы', tutoring: 'Менторство', return: 'Возвраты за буткемпы' }
-const sources = { bootcamp: 'bootcamp-payments', tutoring: 'tutoring-charges', return: 'bootcamp-refunds' }
+const labels = { ...entryLabels, legacy: 'Менторство до журнала', bootcamp: 'Буткемпы', tutoring: 'Менторство', return: 'Возвраты за буткемпы' }
+const sources = { legacy: 'tutoring-participants', bootcamp: 'bootcamp-payments', tutoring: 'tutoring-charges', return: 'bootcamp-refunds' }
 
 function financials(operations: Operation[], anonymous: boolean) {
   const amounts = { income: 0, refund: 0, mentor: 0, ads: 0, software: 0, fees: 0, tax: 0, other: 0, bootcamp: 0, tutoring: 0, return: 0 }
@@ -29,12 +29,14 @@ function financials(operations: Operation[], anonymous: boolean) {
   let missing = 0
   const rows: Row[] = []
   for (const op of operations) {
-    const { kind, id } = op
+    const { id } = op
+    const kind = op.kind === 'legacy' ? 'tutoring' : op.kind
     const amount = Number(op.amount)
     if (!Number.isSafeInteger(amount) || amount <= 0 || !Object.hasOwn(amounts, kind)) throw new Error('Некорректная операция')
     amounts[kind] = plus(amounts[kind], amount)
     const receipt = kind === 'bootcamp' || kind === 'tutoring' || kind === 'income'
-    const fromLms = kind === 'bootcamp' || kind === 'tutoring' || kind === 'return'
+    const collection = op.kind === 'legacy' || op.kind === 'bootcamp' || op.kind === 'tutoring' || op.kind === 'return'
+      ? sources[op.kind] : 'finance-entries'
     if (receipt) payments++
     const fee = kind === 'bootcamp' && op.method === 'robokassa' ? toKopecks(op.fee) : 0
     if (fee === null) missing++
@@ -44,8 +46,8 @@ function financials(operations: Operation[], anonymous: boolean) {
     const detail = [program, source, anonymous ? null : op.title].filter(Boolean).join(' · ')
     const signed = receipt ? amount : -amount
     rows.push({
-      cells: [op.day, labels[kind], detail || '-', signed, fee, plus(signed, -(fee ?? 0))],
-      href: anonymous ? undefined : `/admin/collections/${fromLms ? sources[kind] : 'finance-entries'}/${id}`,
+      cells: [op.day, labels[op.kind], detail || '-', signed, fee, plus(signed, -(fee ?? 0))],
+      href: anonymous ? undefined : `/admin/collections/${collection}/${id}`,
     })
   }
   const gross = plus(plus(amounts.bootcamp, amounts.tutoring), amounts.income)
@@ -106,7 +108,7 @@ function compare(label: string, value: number | null, old: number | null, format
   return { cells: [label, value, old, value === null || old === null ? null : value - old], format, emphasis }
 }
 
-export function compileReport(range: Range, days: ReportDay[], operations: Operation[], anonymous: boolean): Report {
+export function compileReport(range: Range, days: ReportDay[], operations: Operation[], anonymous: boolean, pending: Report['pendingPayments'] = []): Report {
   if (rangeError(range)) throw new Error('Некорректный диапазон отчёта')
   const previous = previousPeriod(range)
   const current = operations.filter(t => t.day >= range.from && t.day <= range.to)
@@ -123,10 +125,11 @@ export function compileReport(range: Range, days: ReportDay[], operations: Opera
     'Результат учитывает только внесённые расходы. Комиссии берутся из оплат Робокассы. Прочие расходы и доходы вносите вручную без повторов.',
   ]
   const warnings: string[] = []
+  if (pending.length) warnings.push(`Старые отметки менторства на сверке за всё время - ${pending.length}. Суммы без подтверждения и возможные повторы не включены.`)
   if (a.missing || b.missing) warnings.push(`Не удалось определить комиссию у ${a.missing} оплат за выбранный период и ${b.missing} за предыдущий. Неизвестные комиссии не вычтены.`)
   if (!current.length) warnings.push('За период нет денежных операций. Учитываются только реальные оплаты, возвраты и ручные записи.')
   else if (!a.expenses || !current.some(op => costs.some(k => k === op.kind))) warnings.push('Расходы вручную не внесены. Сверьте результат с фактическими затратами.')
-  financeNotes.push('Исторические отметки без суммы и даты платежа не учитываются.')
+  financeNotes.push('Старые оплаты менторства учитываются только после проверки суммы и даты перевода.')
   const periods = [col('Показатель', 'label', 38), col('Период', 'count', 22), col('Ранее', 'count', 22), col('Изменение', 'count', 22)]
   const comparison = `Сравнение с периодом ${periodLabel(previous)}.`
   const activityColumns = [col('Входы', 'count', 10), col('Минуты', 'count', 12), col('Уроки', 'count', 10), col('Задачи', 'count', 10)]
@@ -135,6 +138,7 @@ export function compileReport(range: Range, days: ReportDay[], operations: Opera
   for (const op of current) months.get(op.day.slice(0, 7))?.push(op)
   return {
     range, previous, generatedAt: new Date().toISOString(), anonymous,
+    pendingPayments: anonymous ? [] : pending,
     sheets: {
       overview: {
         title: 'Сводка', columns: periods, warnings, notes: [comparison, ...activityNotes, ...financeNotes],
