@@ -4,3 +4,5 @@ FROM otel/opentelemetry-collector-contrib:0.145.0
 
 # The upstream distroless image has no HTTP probe executable.
 COPY --from=health-probe /bin/busybox /bin/busybox
+# A changed configuration must also change the image used by Compose.
+COPY --chmod=0444 otel-collector.yaml /etc/otelcol-contrib/config.yaml

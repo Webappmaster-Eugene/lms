@@ -64,7 +64,8 @@ processors:
 exporters:
   prometheusremotewrite:
     endpoint: ${env:LMS_PROMETHEUS_REMOTE_WRITE_ENDPOINT:-http://prometheus:9090/api/v1/write}
-    timeout: 5s
+    # В 0.145.0 deadline ограничивает всю отправку с повторами.
+    timeout: 6m
     add_metric_suffixes: true
     send_metadata: true
     max_batch_size_bytes: 1048576
@@ -73,25 +74,25 @@ exporters:
       enabled: true
     remote_write_queue:
       enabled: true
-      queue_size: 32
+      queue_size: 128
       num_consumers: 1
     retry_on_failure:
       enabled: true
       initial_interval: 1s
       max_interval: 10s
-      max_elapsed_time: 60s
+      max_elapsed_time: 5m
   otlp_http/loki:
     endpoint: ${env:LMS_LOKI_OTLP_ENDPOINT:-http://loki:3100/otlp}
     timeout: 5s
     sending_queue:
       enabled: true
       num_consumers: 1
-      queue_size: 32
+      queue_size: 128
     retry_on_failure:
       enabled: true
       initial_interval: 1s
       max_interval: 10s
-      max_elapsed_time: 60s
+      max_elapsed_time: 5m
   otlp_grpc/tempo:
     endpoint: ${env:LMS_TEMPO_OTLP_GRPC_ENDPOINT:-tempo:4317}
     tls:
@@ -100,12 +101,12 @@ exporters:
     sending_queue:
       enabled: true
       num_consumers: 1
-      queue_size: 32
+      queue_size: 128
     retry_on_failure:
       enabled: true
       initial_interval: 1s
       max_interval: 10s
-      max_elapsed_time: 60s
+      max_elapsed_time: 5m
 
 service:
   extensions: [health_check]

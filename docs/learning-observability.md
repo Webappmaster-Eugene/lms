@@ -24,6 +24,9 @@ Prometheus rules, notification policy и проверка приёма внеш�
 `lms-mentor-otel` внутри нашего compose. Общий collector другого приложения
 не меняется и не перезапускается. Порты LMS collector не опубликованы наружу;
 он доступен только по внутренней сети Dokploy.
+Конфигурация копируется в образ при сборке. Изменение YAML меняет образ,
+поэтому при обычном выкате Compose пересоздаёт коллектор с новыми настройками.
+При откате на старую версию необходимо вернуть и соответствующий compose-файл.
 
 Три optional runtime overrides имеют проверенные defaults:
 
@@ -46,12 +49,18 @@ Prometheus remote write. Другие сервисы не проходят LMS f
 
 Ресурсы ограничены: 192 MiB контейнеру, memory limiter 128 MiB/spike 32 MiB,
 GOMEMLIMIT 144 MiB. Batch 256/max 512, timeout 2 секунды; каждая очередь
-exporter максимум 32 batches, один consumer, retry до 60 секунд с интервалом
-1–10 секунд. OTLP request body/GRPC message ограничены 8 MiB. Persistent WAL
-и disk queue отключены; tmpfs ограничен 8 MiB, контейнер read-only,
-capabilities сняты. Collector stdout ротируется в 3 файла по 10 MiB.
-При долгом backend outage телеметрия теряется после заполнения очередей,
-а учебные операции продолжаются. Durable assignment audit остаётся в БД.
+экспортёра вмещает до 128 пакетов. Один обработчик на очередь сохраняет
+порядок отправки. При временной недоступности приёмника повторы начинаются
+через 1 с и ограничены 5 минутами. В Prometheus Remote Write версии 0.145.0
+тайм-аут охватывает также повторы, поэтому на отправку выделено 6 минут.
+В Loki и Tempo на одну попытку остаётся 5 секунд.
+
+OTLP request body/GRPC message ограничены 8 MiB. Persistent WAL и дисковые
+очереди отключены, tmpfs ограничен 8 MiB, контейнер read-only, capabilities
+сняты. Collector stdout ротируется в 3 файла по 10 MiB. Очереди находятся
+в памяти. Перезапуск при накопившихся пакетах, исчерпание повторов, лимита
+памяти или места в очереди могут привести к потерям. Проверяйте размер
+очередей перед обслуживанием. Журнал назначения доступов хранится в БД.
 
 Health extension `/` на порту 13133 проверяется настоящим HTTP GET через
 статический BusyBox wget: upstream distroless image не содержит curl/shell.
@@ -323,8 +332,10 @@ histogram, assignment лог, trace correlation, очистка настоящи
 Отдельная локальная проверка, без Kubernetes и БД приложения:
 
 ```sh
-BUILDX_CONFIG=/tmp/lms-observability-buildx docker build -f observability/Dockerfile.collector -t lms-observability-local:0.145.0 observability
-node observability/validate-local.mjs
+export BUILDX_CONFIG=/tmp/lms-observability-buildx
+heavy --pool default --slots 1 --timeout 900 --on-timeout fail -- docker build -f observability/Dockerfile.collector -t lms-observability-local:0.145.0 observability
+heavy --pool default --slots 1 --timeout 900 --on-timeout fail -- node observability/validate-local.mjs
+heavy --pool default --slots 1 --timeout 900 --on-timeout fail -- node observability/validate-recovery.mjs
 ```
 
 Скрипт использует временные Docker network/containers Collector 0.145.0,
@@ -336,6 +347,13 @@ service filter и resource privacy. Trace/log sinks временно замен�
 принимаются настоящим Grafana API. Временный Grafana не исполняет alerts и
 не отправляет уведомления. Скрипт удаляет только созданные им containers,
 network и tmp directory.
+
+`validate-recovery.mjs` запускает собранный образ с его штатной конфигурацией
+в отдельной сети. За 90 секунд без приёмников отправляются по девять точек,
+записей журнала и спанов. Затем запускаются Prometheus и тестовый приёмник
+OTLP по HTTP и gRPC. Проверяются все значения ряда в исходном порядке,
+наличие каждой записи и спана, отсутствие сообщений о сбросе данных.
+Подключения к продовым системам нет.
 
 Официальные источники: [JS exporters](https://opentelemetry.io/docs/languages/js/exporters/),
 [Metrics SDK](https://opentelemetry.io/docs/specs/otel/metrics/sdk/),

@@ -387,8 +387,6 @@ services:
       - LMS_PROMETHEUS_REMOTE_WRITE_ENDPOINT=${LMS_PROMETHEUS_REMOTE_WRITE_ENDPOINT:-http://prometheus:9090/api/v1/write}
       - LMS_LOKI_OTLP_ENDPOINT=${LMS_LOKI_OTLP_ENDPOINT:-http://loki:3100/otlp}
       - LMS_TEMPO_OTLP_GRPC_ENDPOINT=${LMS_TEMPO_OTLP_GRPC_ENDPOINT:-tempo:4317}
-    volumes:
-      - ./observability/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
     tmpfs:
       - /tmp:size=8m,mode=1777
     networks:
