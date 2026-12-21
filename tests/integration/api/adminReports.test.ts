@@ -86,7 +86,8 @@ it('включает оплаты и завершённые возвраты к�
   for (const [id, status] of [[first.id,'done'],[first.id,'done'],[old.id,'done'],[first.id,'processing']] as const) {
     await payload.create({ collection: 'bootcamp-refunds', data: { lead: normal.id, payment: id, amountKopecks: 101, method: 'manual', status, reason: 'Корректировка', requestedBy: admin.id, finishedAt: start } })
   }
-  const stream = await payload.create({ collection: 'tutoring-streams', data: { title: uid('stream'), program: 'nodejs', startsAt: '2022-10-11T17:00:00Z', status: 'active', currentMeeting: 1 } })
+  // Платежи из архива тоже учитываются, а открытый поток добавил бы задания в очередь GitLab.
+  const stream = await payload.create({ collection: 'tutoring-streams', data: { title: uid('stream'), program: 'nodejs', startsAt: '2022-10-11T17:00:00Z', status: 'archived', currentMeeting: 1 } })
   for (const who of [tester, student]) {
     const member = await payload.create({ collection: 'tutoring-participants', data: { student: who.id, stream: stream.id, active: true, currentMeeting: 1 } })
     await payload.create({ collection: 'tutoring-charges', data: { participant: member.id, meeting: 2, hourlyKopecks: 5010, minutes: 60, amountKopecks: 5010, status: 'paid', paidAt: start, updatedBy: admin.id } })
@@ -157,7 +158,7 @@ it('фиксирует суммы для обеих выгрузок, прове
 it('сверяет старую отметку по фактической дате, исключает тестовых и не удваивает оплату занятия', async () => {
   const params = 'from=2020-03-01&to=2020-03-31'
   const stream = await payload.create({ collection: 'tutoring-streams', data: {
-    title: uid('archive'), program: 'nodejs', startsAt: '2020-03-03T17:00:00Z', status: 'active', currentMeeting: 1,
+    title: uid('archive'), program: 'nodejs', startsAt: '2020-03-03T17:00:00Z', status: 'archived', currentMeeting: 1,
   } })
   const member = (id: number) => payload.create({ collection: 'tutoring-participants', data: {
     student: id, stream: stream.id, active: true, currentMeeting: 1, paidAt: '2020-02-28T15:00:00Z',
@@ -194,6 +195,12 @@ it('сверяет старую отметку по фактической да�
   expect(duplicate.sheets.operations.rows).toHaveLength(1)
   expect(duplicate.sheets.operations.rows[0].href).toContain('tutoring-charges')
   expect(duplicate.pendingPayments.some(item => item.participant === real.id)).toBe(true)
+  await payload.update({ collection: 'tutoring-streams', id: stream.id, data: { isTest: true } })
+  const control = await report(params)
+  expect(control.sheets.operations.rows).toHaveLength(0)
+  expect(control.pendingPayments.some(item => item.participant === real.id)).toBe(false)
+  await payload.update({ collection: 'tutoring-streams', id: stream.id, data: { isTest: false } })
+  expect((await report(params)).sheets.operations.rows).toHaveLength(1)
   const excluded = await payload.update({ ...access, data: { legacyPaymentState: 'excluded' } })
   expect(excluded.legacyPaymentDay).toBeNull()
   expect(excluded.legacyPaymentRubles).toBeNull()

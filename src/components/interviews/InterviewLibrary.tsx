@@ -39,8 +39,8 @@ export function InterviewLibrary({ initial, initialFilters }: { initial: Intervi
     setImporting(true)
     setError('')
     try {
-      const result = await interviewResponse<{ created: number; updated: number }>(await fetch('/api/interviews/import', { method: 'POST' }))
-      setNotice(`Библиотека обновлена. Добавлено записей: ${result.created}, обновлено: ${result.updated}.`)
+      const result = await interviewResponse<{ created: number; updated: number; hidden?: number }>(await fetch('/api/interviews/import', { method: 'POST' }))
+      setNotice(`Библиотека обновлена. Добавлено записей: ${result.created}, обновлено: ${result.updated}.${result.hidden ? ` Оставлено скрытыми: ${result.hidden}.` : ''}`)
       setRevision((value) => value + 1)
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Не удалось обновить библиотеку.') }
     finally { setImporting(false) }

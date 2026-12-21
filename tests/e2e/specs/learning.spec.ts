@@ -258,7 +258,10 @@ test.describe('видео досмотрено — предложение отм
   test.use({ storageState: storageStateOf('leader'), viewport: { width: 375, height: 812 } })
 
   test('на телефоне предложение над нижней навигацией, отметка ведёт к следующему уроку', async ({ page }) => {
+    // Видимая кнопка есть уже в HTML. Отправляем событие плеера после подключения клиентской части урока.
+    const opened = page.waitForResponse(response => response.url().endsWith('/api/learning-state') && response.request().method() === 'POST')
     await page.goto(`/lessons/${first.slug}`)
+    expect((await opened).ok()).toBe(true)
     await expect(page.getByRole('button', { name: 'Отметить пройденным' })).toBeVisible()
     // В сиде нет видео — конец ролика сообщает сам плеер этим событием.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('lms:video-ended')))

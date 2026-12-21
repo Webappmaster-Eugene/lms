@@ -136,6 +136,8 @@ export const TutoringStreams: CollectionConfig = {
   }] },
   fields: [
     { name: 'title', type: 'text', required: true, maxLength: 120, label: 'Название потока' },
+    { name: 'isTest', type: 'checkbox', defaultValue: false, label: 'Тестовый поток',
+      admin: { description: 'Не включать оплаты потока в P&L и финансовую диагностику. Доступ и активность учеников сохраняются.' } },
     { name: 'hourlyKopecks', type: 'number', min: 1, max: 100000000, label: 'Ставка за час в копейках' },
     { name: 'creationKey', type: 'text', unique: true, maxLength: 36, admin: { hidden: true }, access: { update: () => false } },
     { name: 'pendingInviteEmails', type: 'textarea', label: 'Адреса для приглашения при открытии потока', admin: { readOnly: true } },

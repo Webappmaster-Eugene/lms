@@ -93,6 +93,7 @@ export interface Config {
     'platform-feedback': PlatformFeedback;
     'lesson-feedback': LessonFeedback;
     'finance-entries': FinanceEntry;
+    'video-checks': VideoCheck;
     comments: Comment;
     'reply-templates': ReplyTemplate;
     notifications: Notification;
@@ -174,6 +175,7 @@ export interface Config {
     'platform-feedback': PlatformFeedbackSelect<false> | PlatformFeedbackSelect<true>;
     'lesson-feedback': LessonFeedbackSelect<false> | LessonFeedbackSelect<true>;
     'finance-entries': FinanceEntriesSelect<false> | FinanceEntriesSelect<true>;
+    'video-checks': VideoChecksSelect<false> | VideoChecksSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
     'reply-templates': ReplyTemplatesSelect<false> | ReplyTemplatesSelect<true>;
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
@@ -1468,6 +1470,21 @@ export interface FinanceEntry {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "video-checks".
+ */
+export interface VideoCheck {
+  id: number;
+  source: string;
+  dueAt: string;
+  checkedAt?: string | null;
+  result?: string | null;
+  failures: number;
+  claim?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "comments".
  */
 export interface Comment {
@@ -2477,6 +2494,10 @@ export interface TutoringMeeting {
 export interface TutoringStream {
   id: number;
   title: string;
+  /**
+   * Не включать оплаты потока в P&L и финансовую диагностику. Доступ и активность учеников сохраняются.
+   */
+  isTest?: boolean | null;
   hourlyKopecks?: number | null;
   creationKey?: string | null;
   pendingInviteEmails?: string | null;
@@ -3585,6 +3606,20 @@ export interface FinanceEntriesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "video-checks_select".
+ */
+export interface VideoChecksSelect<T extends boolean = true> {
+  source?: T;
+  dueAt?: T;
+  checkedAt?: T;
+  result?: T;
+  failures?: T;
+  claim?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "comments_select".
  */
 export interface CommentsSelect<T extends boolean = true> {
@@ -4380,6 +4415,7 @@ export interface TutoringMeetingsSelect<T extends boolean = true> {
  */
 export interface TutoringStreamsSelect<T extends boolean = true> {
   title?: T;
+  isTest?: T;
   hourlyKopecks?: T;
   creationKey?: T;
   pendingInviteEmails?: T;

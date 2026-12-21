@@ -1,0 +1,48 @@
+.diagnostics {
+  --line: var(--theme-elevation-150);
+  --quiet: var(--theme-elevation-700);
+  --accent: #136650;
+  --urgent: #9c3d18;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: clamp(16px, 3vw, 46px);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  color: var(--theme-text);
+
+  h1, h2, p, ul { margin: 0; }
+  h1 { font-size: clamp(25px, 3vw, 36px); margin-block: 8px; line-height: 1.16; }
+  h2 { font-size: 22px; line-height: 1.25; margin-bottom: 6px; }
+  p { color: var(--quiet); line-height: 1.5; max-width: 78ch; }
+  a { color: var(--accent); text-underline-offset: 3px; font-weight: 600; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  button { border: 0; border-radius: 6px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; color: var(--theme-elevation-0); background: var(--accent); }
+  header, li, &__coverage > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header, &__coverage > div { flex-wrap: wrap; }
+  nav { display: flex; flex-wrap: wrap; gap: 2px 24px; margin: 22px 0 0; border-bottom: 1px solid var(--line); }
+  nav a { display: flex; align-items: baseline; gap: 8px; text-decoration: none; padding: 12px 0; }
+  nav a:hover { text-decoration: underline; }
+  nav strong { color: var(--theme-text); }
+  section { padding: 26px 0; scroll-margin-top: 85px; }
+  section + section { border-top: 1px solid var(--theme-elevation-300); }
+  ul { padding: 0; list-style: none; margin-top: 14px; }
+  li { border-top: 1px solid var(--line); padding: 14px 0; }
+  li > div { min-width: 0; }
+  li > a { flex-shrink: 0; }
+  li p { margin-top: 4px; }
+  &__coverage { margin: 14px 0; padding: 16px; background: var(--theme-elevation-50); }
+  progress { display: block; width: 100%; height: 10px; margin-block: 11px; accent-color: var(--accent); }
+  &__flag { margin-inline-end: 10px; }
+  &__flag, p.diagnostics__late { color: var(--urgent); }
+  p.diagnostics__empty { margin-top: 12px; font-weight: 600; }
+  @media (max-width: 650px) {
+    li { align-items: flex-start; flex-direction: column; }
+    li > a { padding-block: 6px; }
+    nav { gap: 0 16px; }
+  }
+}
+
+html[data-theme='dark'] .diagnostics {
+  --accent: #93dfbf;
+  --urgent: #ffba97;
+}

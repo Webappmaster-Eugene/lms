@@ -18,12 +18,14 @@ const INTERVIEWS_KEY = keyFor('lms-interviews-scheduler-v1')
 
 const jobs = vi.hoisted(() => ({
   getPayload: vi.fn(),
+  checkNextVideos: vi.fn(),
   runNotificationJobs: vi.fn(),
   cleanupStudentAnalytics: vi.fn(),
   cleanupWebVitals: vi.fn(),
   runEmailBroadcastJobs: vi.fn(),
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
+vi.mock('@/server/diagnostics/video', () => ({ checkNextVideos: jobs.checkNextVideos }))
 vi.mock('@/lib/payload', () => ({ getPayload: jobs.getPayload }))
 vi.mock('@/server/notification-service', () => ({ runNotificationJobs: jobs.runNotificationJobs }))
 vi.mock('@/server/student-analytics', () => ({ cleanupStudentAnalytics: jobs.cleanupStudentAnalytics }))
@@ -41,6 +43,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.stubEnv('PAYLOAD_SECRET', SECRET)
   jobs.getPayload.mockResolvedValue(payload)
+  jobs.checkNextVideos.mockResolvedValue(0)
   jobs.runNotificationJobs.mockResolvedValue({ skipped: false, reminders: 2, deliveries: 5 })
   jobs.runEmailBroadcastJobs.mockResolvedValue(idleEmails)
 })
@@ -81,8 +84,16 @@ describe('POST /api/internal/notifications/run: доступ', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store')
     expect(await response.json()).toEqual({ error: 'Доступ запрещён' })
     expect(jobs.getPayload).not.toHaveBeenCalled()
+    expect(jobs.checkNextVideos).not.toHaveBeenCalled()
     expect(jobs.runNotificationJobs).not.toHaveBeenCalled()
     expect(jobs.runEmailBroadcastJobs).not.toHaveBeenCalled()
+  })
+
+  it('сбой проверки видео не останавливает доставку сообщений', async () => {
+    jobs.checkNextVideos.mockRejectedValueOnce(new Error('db'))
+    expect((await call(NOTIFICATIONS_KEY)).status).toBe(200)
+    expect(jobs.checkNextVideos).toHaveBeenCalledWith(payload)
+    expect(jobs.runEmailBroadcastJobs).toHaveBeenCalledOnce()
   })
 
   it('с верным ключом запускает напоминания, очистку и рассылки и возвращает итоги', async () => {

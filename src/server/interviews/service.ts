@@ -202,15 +202,21 @@ export async function importInterviewSources(payload: Payload, user: User) {
   return interviewTransaction(payload, -2, async (req) => {
     let created = 0
     let updated = 0
+    let hidden = 0
     for (const file of files) {
       const track = tracks.find((d) => d.slug === file.directionSlug)
       if (!track) continue
       const sourceKey = createHash('sha256').update(JSON.stringify([file.publicKey, file.publicPath])).digest('hex')
       const old = await payload.find({ collection: 'interview-recordings', where: { sourceKey: { equals: sourceKey } }, req, depth: 0, limit: 1, overrideAccess: true })
-      const data = { title: file.title, direction: track.id, category: file.category, publicKey: file.publicKey, publicPath: file.publicPath, sourceKey, size: file.size, mimeType: file.mimeType, status: 'ready' as const, analysisStatus: 'idle' as const }
+      // При повторном импорте не публикуем скрытые записи и не перезаписываем личные.
+      if (old.docs[0] && (old.docs[0].status !== 'ready' || old.docs[0].category === 'personal')) {
+        hidden++
+        continue
+      }
+      const data = { title: file.title, direction: track.id, category: file.category, publicKey: file.publicKey, publicPath: file.publicPath, sourceKey, size: file.size, mimeType: file.mimeType }
       if (old.docs[0]) { await payload.update({ collection: 'interview-recordings', id: old.docs[0].id, data, req, overrideAccess: true }); updated++ }
-      else { await payload.create({ collection: 'interview-recordings', data, req, overrideAccess: true }); created++ }
+      else { await payload.create({ collection: 'interview-recordings', data: { ...data, status: 'ready', analysisStatus: 'idle' }, req, overrideAccess: true }); created++ }
     }
-    return { created, updated }
+    return hidden ? { created, updated, hidden } : { created, updated }
   })
 }

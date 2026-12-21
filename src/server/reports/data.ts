@@ -30,7 +30,7 @@ async function money(payload: Payload, range: Range) {
       from tutoring_participants t join users u on u.id = t.student_id
       join tutoring_streams s on s.id = t.stream_id
       where t.paid_at is not null and t.legacy_payment_state is distinct from 'excluded'
-        and not coalesce(u.is_test_student,false)
+        and not coalesce(s.is_test,false) and not coalesce(u.is_test_student,false)
     )
     select 'bootcamp' as kind, p.id, (p.paid_at at time zone 'Europe/Moscow')::date::text as day,
       p.amount_kopecks::text as amount, p.fee, p.method::text as method, p.program::text as program, p.name as title
@@ -45,7 +45,7 @@ async function money(payload: Payload, range: Range) {
       c.amount_kopecks::text, null, null, s.program::text, trim(concat_ws(' ',u.first_name,u.last_name))
     from tutoring_charges c join tutoring_participants t on t.id = c.participant_id
     join users u on u.id = t.student_id join tutoring_streams s on s.id = t.stream_id
-    where not coalesce(u.is_test_student,false) and c.status = 'paid' and c.amount_kopecks > 0
+    where not coalesce(s.is_test,false) and not coalesce(u.is_test_student,false) and c.status = 'paid' and c.amount_kopecks > 0
       and c.paid_at >= ${from} and c.paid_at < ${until}
     union all
     select 'legacy', id, day, amount, null, 'manual', program, title from legacy

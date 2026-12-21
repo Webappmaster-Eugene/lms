@@ -4,8 +4,9 @@ import { isAuthenticated } from '@/payload/access/isAuthenticated'
 
 const recordingRead: Access = async ({ req }): Promise<boolean | Where> => {
   if (!req.user) return false
+  const shared = { category: { in: ['mentor', 'community'] } }
   return { or: [
-    { and: [{ category: { in: ['mentor', 'community'] } }, { status: { equals: 'ready' } }] },
+    await isAdmin({ req }) ? shared : { and: [shared, { status: { equals: 'ready' } }] },
     { and: [{ category: { equals: 'personal' } }, { owner: { equals: req.user.id } }] },
   ] }
 }

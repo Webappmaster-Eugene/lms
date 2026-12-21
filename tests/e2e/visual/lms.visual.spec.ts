@@ -1,6 +1,7 @@
 import { test } from '@playwright/test'
 
-import { CONTENT } from '../fixtures/data'
+import { CONTENT, USERS } from '../fixtures/data'
+import { query } from '../fixtures/db'
 import { storageStateOf } from '../fixtures/env'
 import { snap, useTheme, WIDTHS, type Theme } from './stabilize'
 
@@ -37,6 +38,24 @@ const INNER: [string, string][] = [
   ['guide', `/guides/${CONTENT.guide.slug}`],
 ]
 
+// Четыре состояния главной в эталонах: новый ученик, два возвращения и две минуты.
+// Время, потраченное другими тестами, не должно переходить в новый день на диаграмме.
+async function prepareDashboard(minutes: number) {
+  const [student] = await query<{ id: number }>(
+    "select id from users where email=$1 and current_database() ~ '^lms_e2e_[0-9]+$'", [USERS.student.email],
+  )
+  if (!student) throw new Error('В одноразовой базе нет ученика для скриншота')
+  await query('delete from student_activity_days where user_id=$1', [student.id])
+  await query('delete from lesson_learning_states where user_id=$1', [student.id])
+  if (!minutes) return
+  await query(`with state as (
+    insert into lesson_learning_states (user_id,lesson_id,last_viewed_at)
+      select $1,id,now() from lessons where slug=$2 returning user_id
+    ) insert into student_activity_days (key,user_id,day,minutes)
+      select 'visual-week-' || user_id,user_id,(now() at time zone 'Europe/Moscow')::date::text,$3 from state`,
+    [student.id, CONTENT.lessons[0].slug, minutes])
+}
+
 for (const theme of ['light', 'dark'] as Theme[]) {
   for (const width of WIDTHS) {
     test.describe(`${theme} ${width}px`, () => {
@@ -56,6 +75,10 @@ for (const theme of ['light', 'dark'] as Theme[]) {
         for (const [name, path] of INNER) {
           test(name, async ({ page }) => {
             await useTheme(page, theme)
+            if (name === 'dashboard') {
+              const minutes = (theme === 'dark' ? 1 : 0) + (width === 1440 ? 1 : 0)
+              await prepareDashboard(minutes)
+            }
             await page.goto(path)
             await snap(page, `${name}-${theme}-${width}`)
           })

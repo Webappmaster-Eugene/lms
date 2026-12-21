@@ -1,3 +1,4 @@
+import { checkNextVideos } from '@/server/diagnostics/video'
 import { getPayload } from '@/lib/payload'
 import { runAdminTelegramJobs } from '@/server/admin-telegram'
 import { runNotificationJobs } from '@/server/notification-service'
@@ -27,6 +28,11 @@ export async function POST(request: Request) {
     logger.error('Notification scheduler failed', error)
     return Response.json({ error: 'Задача уведомлений не выполнена' }, { status: 500, headers: { 'Cache-Control': 'no-store' } })
   }
+
+  // Независимая ограниченная партия, не блокирует начало работы почты и напоминаний.
+  const videoChecks = checkNextVideos(payload).catch(() => {
+    logger.error('Video diagnostics job failed')
+  })
 
   // Telegram работает параллельно с остальными заданиями и соблюдает общий срок запроса.
   const telegram = runAdminTelegramJobs(payload, startedAt + ROUTE_BUDGET_MS).catch(() => {
@@ -81,7 +87,7 @@ export async function POST(request: Request) {
     emails = { error: 'Задача рассылок не выполнена' }
   }
 
-  await telegram
+  await Promise.all([telegram, videoChecks])
   if (!result) return Response.json({ error: 'Задача уведомлений не выполнена', emails }, { status: 500, headers: { 'Cache-Control': 'no-store' } })
   return Response.json({ ...result, emails }, { headers: { 'Cache-Control': 'no-store' } })
 }

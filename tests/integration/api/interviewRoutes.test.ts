@@ -483,6 +483,15 @@ describe('POST /api/interviews/import — общие записи с Диска'
     const second = await sharedRows(tag)
     expect(second.map((row) => row.id)).toEqual(first.map((row) => row.id))
     expect(second.map((row) => row.size)).toEqual([21, 11])
+
+    const hidden = second[0].id
+    await payload.update({ collection: 'interview-recordings', id: hidden, data: { status: 'failed' } })
+    expect(await json(await importPOST(request('/api/interviews/import', 'POST', { token: adminToken })))).toEqual({ status: 200, body: { created: 0, updated: 1, hidden: 1 } })
+    expect(await stored(hidden)).toMatchObject({ status: 'failed' })
+    for (const [user, count] of [[student, 0], [admin, 1]] as const) {
+      const result = await payload.find({ collection: 'interview-recordings', where: { id: { equals: hidden } }, user, overrideAccess: false })
+      expect(result.totalDocs).toBe(count)
+    }
   })
 
   it('отказ Диска передаётся статусом, база не меняется', async () => {

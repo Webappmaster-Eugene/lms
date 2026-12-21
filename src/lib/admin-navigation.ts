@@ -12,6 +12,7 @@ export const ADMIN_NAV_GROUPS = [
   {
     label: 'Аналитика',
     items: [
+      { href: '/admin/diagnostics', label: 'Диагностика LMS' },
       { href: '/admin/reports', label: 'Отчёты и P&L' },
       { href: '/admin/collections/finance-entries', label: 'Доходы и расходы' },
       { href: '/admin/student-analytics', label: 'Ученики' },

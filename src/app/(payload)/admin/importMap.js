@@ -38,6 +38,7 @@ import { LearningDashboard as LearningDashboard_281061a0939f5eaef556e00e3b7b6c69
 import { AdminLoginNotice as AdminLoginNotice_ca5e7e852490fcf8a7f838e3a1f14ca4 } from '../../../components/brand/AdminLoginNotice'
 import { RoadmapEditorNavLink as RoadmapEditorNavLink_f543dd02c2a139dbdd43078f7bfc45ce } from '../../../components/roadmap-editor/NavLink'
 import { AdminActivityProvider as AdminActivityProvider_51efc6cd3b75e18d34a4901e7d4dc858 } from '../../../components/analytics/AdminActivityProvider'
+import { DiagnosticsView as DiagnosticsView_99072e0d46e3d9bd3bc744898bb2a61c } from '../../../components/diagnostics/DiagnosticsView'
 import { ReportsView as ReportsView_8606277b9d22eda742c0926bba796033 } from '../../../components/reports/ReportsView'
 import { StudentAnalyticsView as StudentAnalyticsView_11a6f208e64acffcd4c11171f3d5bde8 } from '../../../components/student-analytics/StudentAnalyticsView'
 import { LearningAnalyticsView as LearningAnalyticsView_02054ef67003effcda5c0b6cf7df3482 } from '../../../components/learning-analytics/LearningAnalyticsView'
@@ -90,6 +91,7 @@ export const importMap = {
   "/components/brand/AdminLoginNotice#AdminLoginNotice": AdminLoginNotice_ca5e7e852490fcf8a7f838e3a1f14ca4,
   "/components/roadmap-editor/NavLink#RoadmapEditorNavLink": RoadmapEditorNavLink_f543dd02c2a139dbdd43078f7bfc45ce,
   "/components/analytics/AdminActivityProvider#AdminActivityProvider": AdminActivityProvider_51efc6cd3b75e18d34a4901e7d4dc858,
+  "/components/diagnostics/DiagnosticsView#DiagnosticsView": DiagnosticsView_99072e0d46e3d9bd3bc744898bb2a61c,
   "/components/reports/ReportsView#ReportsView": ReportsView_8606277b9d22eda742c0926bba796033,
   "/components/student-analytics/StudentAnalyticsView#StudentAnalyticsView": StudentAnalyticsView_11a6f208e64acffcd4c11171f3d5bde8,
   "/components/learning-analytics/LearningAnalyticsView#LearningAnalyticsView": LearningAnalyticsView_02054ef67003effcda5c0b6cf7df3482,

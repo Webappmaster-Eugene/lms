@@ -174,6 +174,7 @@ export function ReportsManager() {
     <header className="reports__title">
       <h1 id="reports-title">Отчёты и P&amp;L</h1>
       <div className="reports__actions">
+        <Link prefetch={false} href="/admin/diagnostics">Диагностика LMS</Link>
         <Link prefetch={false} href="/admin/collections/finance-entries">Журнал ручных операций</Link>
         <Link prefetch={false} href="/admin/collections/finance-entries/create" className="reports__primary">Добавить доход или расход</Link>
       </div>
